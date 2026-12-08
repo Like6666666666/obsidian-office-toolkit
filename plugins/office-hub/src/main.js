@@ -1,4 +1,5 @@
 import { Plugin, Notice, ItemView, normalizePath } from "obsidian";
+import { ToolkitUpdateSettingTab } from "./updater.js";
 
 export const VIEW_TYPE = "ob-office-hub-view";
 
@@ -55,6 +56,7 @@ export default class OfficeHubPlugin extends Plugin {
 		this.registerView(VIEW_TYPE, (leaf) => new OfficeHubView(leaf, this));
 
 		this.addRibbonIcon("briefcase", "办公工具箱", () => this.activateView());
+		this.addSettingTab(new ToolkitUpdateSettingTab(this.app, this));
 
 		this.addCommand({
 			id: "open-hub",
