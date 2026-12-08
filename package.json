@@ -1,0 +1,26 @@
+{
+  "name": "obsidian-toolkit",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "export:templates": "node tests/export-templates.mjs",
+    "test": "node tests/run-tests.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "js-yaml": "^5.5.1",
+    "jsdom": "^31.0.1"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0"
+  },
+  "type": "module"
+}

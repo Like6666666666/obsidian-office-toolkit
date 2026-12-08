@@ -1,0 +1,9 @@
+{
+	"id": "ob-fixed-templates",
+	"name": "固定模板 Fixed Templates",
+	"version": "1.1.0",
+	"minAppVersion": "1.4.0",
+	"description": "一套固定的中文笔记模板（日记/会议/项目/读书/代码/学习/排障/周报/灵感/剪藏），一条命令新建并按变量填好内容，模板文件可自由修改。",
+	"author": "Obsidian Toolkit",
+	"isDesktopOnly": false
+}

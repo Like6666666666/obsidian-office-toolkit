@@ -1,0 +1,61 @@
+/* 代码块悬浮操作条 */
+.obca-wrap {
+	position: relative;
+}
+
+.obca-bar {
+	position: absolute;
+	top: 6px;
+	right: 8px;
+	display: flex;
+	gap: 6px;
+	opacity: 0;
+	transition: opacity 0.15s ease;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.obca-wrap:hover .obca-bar,
+.obca-wrap:focus-within .obca-bar {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.obca-btn {
+	font-size: 11px;
+	line-height: 1.4;
+	padding: 2px 8px;
+	border-radius: 5px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.obca-btn:hover {
+	color: var(--text-normal);
+	background: var(--interactive-hover);
+}
+
+/* 长代码折叠 */
+.obca-wrap.obca-folded pre {
+	max-height: 380px;
+	overflow: hidden;
+}
+
+.obca-wrap.obca-folded::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 64px;
+	background: linear-gradient(to bottom, transparent, var(--background-primary));
+	pointer-events: none;
+}
+
+.obca-wrap.obca-folded .obca-bar {
+	opacity: 1;
+	pointer-events: auto;
+}

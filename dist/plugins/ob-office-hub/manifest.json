@@ -1,0 +1,9 @@
+{
+	"id": "ob-office-hub",
+	"name": "办公工具箱 Office Hub",
+	"version": "1.1.0",
+	"minAppVersion": "1.4.0",
+	"description": "左侧边栏一键打开办公面板：新建 10 类笔记、剪藏网页、插入代码片段；.md 和 .canvas 文件右键也有入口，还能把画布转成大纲笔记。",
+	"author": "Obsidian Toolkit",
+	"isDesktopOnly": false
+}
