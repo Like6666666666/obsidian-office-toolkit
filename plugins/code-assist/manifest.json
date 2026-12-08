@@ -1,6 +1,6 @@
 {
 	"id": "ob-code-assist",
-	"name": "代码辅助 Code Assist",
+	"name": "Code Assist",
 	"version": "1.1.1",
 	"minAppVersion": "1.4.0",
 	"description": "代码块复制/下载/折叠工具条、代码片段库与 ;; 补全、选区一键包成代码块、清洗网页复制来的代码、生成代码笔记，可选接入 Ollama 解释代码。",

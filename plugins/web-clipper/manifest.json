@@ -1,6 +1,6 @@
 {
 	"id": "ob-web-clipper",
-	"name": "网页剪藏 Web Clipper",
+	"name": "Page Clipper",
 	"version": "1.1.1",
 	"minAppVersion": "1.4.0",
 	"description": "把文章、博客、知乎、论坛（Discourse/V2EX/Reddit）、公众号等网页抓取正文并转成 Markdown 存进库，支持图片本地化、批量队列与可选 AI 摘要。",
