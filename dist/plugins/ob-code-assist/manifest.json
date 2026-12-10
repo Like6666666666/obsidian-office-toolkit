@@ -1,9 +1,9 @@
 {
 	"id": "ob-code-assist",
 	"name": "Code Assist",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"minAppVersion": "1.4.0",
-	"description": "In-editor code completion inside fenced code blocks (language keyword templates, snippet library and words already used in the note), plus a code block toolbar, ;; snippet expansion, selection wrapping, invisible-character cleaning and optional local Ollama explanation.",
+	"description": "In-editor code completion inside fenced code blocks (keyword templates, snippet library, note identifiers), plus a code block toolbar, ;; snippet expansion, selection wrapping, code cleaning, and optional local Ollama explanation.",
 	"author": "Obsidian Toolkit",
 	"isDesktopOnly": false
 }

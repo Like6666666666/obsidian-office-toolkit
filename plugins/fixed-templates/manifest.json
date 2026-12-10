@@ -1,9 +1,9 @@
 {
 	"id": "ob-fixed-templates",
 	"name": "Fixed Templates",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"minAppVersion": "1.4.0",
-	"description": "Twenty fixed note templates (daily, meeting, project, reading, code, study, troubleshooting, weekly, idea, web clip, monthly review, retro, requirement, interview, content, quarterly goals, tasks, API notes, release checklist, travel) with one command each and an editable template folder.",
+	"description": "Twenty fixed note templates (daily, meeting, project, reading, code, study, bug, weekly, idea, web clip, monthly, retro, requirement, interview, content, goals, tasks, API, release, travel) with one command each and an editable folder.",
 	"author": "Obsidian Toolkit",
 	"isDesktopOnly": false
 }
