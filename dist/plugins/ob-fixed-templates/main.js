@@ -105,6 +105,86 @@ var TEMPLATES = [
     fileName: "{{title}}",
     askTitle: false,
     aliases: ["clip", "\u526A\u85CF", "\u7F51\u9875"]
+  },
+  {
+    id: "monthly",
+    name: "\u6708\u5EA6\u603B\u7ED3",
+    folderKey: "monthly",
+    fileName: "{{year}}-{{month}} \u6708\u5EA6\u603B\u7ED3",
+    askTitle: false,
+    aliases: ["monthly", "\u6708\u5EA6", "\u6708\u62A5", "\u6708\u603B\u7ED3"]
+  },
+  {
+    id: "retro",
+    name: "\u9879\u76EE\u590D\u76D8",
+    folderKey: "retro",
+    fileName: "{{date:YYYY-MM-DD}} {{title}}",
+    askTitle: true,
+    aliases: ["retro", "\u590D\u76D8", "\u56DE\u987E", "\u603B\u7ED3"]
+  },
+  {
+    id: "requirement",
+    name: "\u9700\u6C42\u8BC4\u5BA1",
+    folderKey: "requirement",
+    fileName: "{{title}}",
+    askTitle: true,
+    aliases: ["requirement", "\u9700\u6C42", "\u8BC4\u5BA1", "prd"]
+  },
+  {
+    id: "interview",
+    name: "\u9762\u8BD5\u8BB0\u5F55",
+    folderKey: "interview",
+    fileName: "{{date:YYYY-MM-DD}} {{title}}",
+    askTitle: true,
+    aliases: ["interview", "\u9762\u8BD5", "\u9762\u7ECF", "\u62DB\u8058"]
+  },
+  {
+    id: "content",
+    name: "\u5185\u5BB9\u9009\u9898",
+    folderKey: "content",
+    fileName: "{{title}}",
+    askTitle: true,
+    aliases: ["content", "\u9009\u9898", "\u811A\u672C", "\u5C0F\u7EA2\u4E66", "\u516C\u4F17\u53F7"]
+  },
+  {
+    id: "okr",
+    name: "\u5B63\u5EA6\u76EE\u6807",
+    folderKey: "okr",
+    fileName: "{{year}}-Q{{quarter}} \u76EE\u6807",
+    askTitle: false,
+    aliases: ["okr", "\u76EE\u6807", "\u5B63\u5EA6", "\u8BA1\u5212"]
+  },
+  {
+    id: "task",
+    name: "\u4EFB\u52A1\u6E05\u5355",
+    folderKey: "task",
+    fileName: "{{date:YYYY-MM-DD}} \u4EFB\u52A1",
+    askTitle: false,
+    aliases: ["task", "\u5F85\u529E", "todolist", "\u6E05\u5355"]
+  },
+  {
+    id: "api",
+    name: "\u63A5\u53E3\u8BB0\u5F55",
+    folderKey: "api",
+    fileName: "{{title}}",
+    askTitle: true,
+    aliases: ["api", "\u63A5\u53E3", "\u6587\u6863", "\u8054\u8C03"]
+  },
+  {
+    id: "release",
+    name: "\u53D1\u5E03\u68C0\u67E5\u6E05\u5355",
+    folderKey: "release",
+    fileName: "{{date:YYYY-MM-DD}} {{title}} \u53D1\u5E03",
+    askTitle: true,
+    aliases: ["release", "\u53D1\u5E03", "\u4E0A\u67B6", "\u68C0\u67E5\u6E05\u5355", "\u4E0A\u7EBF"]
+  },
+  {
+    id: "travel",
+    name: "\u65C5\u884C\u8BA1\u5212",
+    folderKey: "travel",
+    fileName: "{{date:YYYY-MM-DD}} {{title}}",
+    askTitle: true,
+    aliases: ["travel", "\u65C5\u884C", "\u884C\u7A0B", "\u653B\u7565"]
   }
 ];
 var TEMPLATE_FILES = {
@@ -117,7 +197,17 @@ var TEMPLATE_FILES = {
   bug: "\u6392\u969C\u8BB0\u5F55",
   weekly: "\u5468\u62A5",
   idea: "\u7075\u611F\u901F\u8BB0",
-  clip: "\u7F51\u9875\u526A\u85CF"
+  clip: "\u7F51\u9875\u526A\u85CF",
+  monthly: "\u6708\u5EA6\u603B\u7ED3",
+  retro: "\u9879\u76EE\u590D\u76D8",
+  requirement: "\u9700\u6C42\u8BC4\u5BA1",
+  interview: "\u9762\u8BD5\u8BB0\u5F55",
+  content: "\u5185\u5BB9\u9009\u9898",
+  okr: "\u5B63\u5EA6\u76EE\u6807",
+  task: "\u4EFB\u52A1\u6E05\u5355",
+  api: "\u63A5\u53E3\u8BB0\u5F55",
+  release: "\u53D1\u5E03\u68C0\u67E5\u6E05\u5355",
+  travel: "\u65C5\u884C\u8BA1\u5212"
 };
 var FM = (lines) => `---
 ${lines.join("\n")}
@@ -455,6 +545,399 @@ var BUILTIN_TEMPLATES = {
 ## \u6211\u7684\u6279\u6CE8
 
 
+`,
+  monthly: `${FM([
+    "type: \u6708\u5EA6\u603B\u7ED3",
+    "month: {{year}}-{{month}}",
+    "date: {{date}}",
+    "tags:",
+    "  - \u6708\u5EA6"
+  ])}
+# {{year}} \u5E74 {{month}} \u6708
+
+## \u8FD9\u4E2A\u6708\u6700\u91CD\u8981\u7684\u4E00\u4EF6\u4E8B
+\u4E00\u53E5\u8BDD\u5199\u6E05\uFF0C\u5199\u4E0D\u51FA\u6765\u8BF4\u660E\u8FD8\u6CA1\u6293\u4F4F\u91CD\u70B9\uFF1A
+
+## \u5B8C\u6210\u7684\u4E8B\uFF08\u6709\u4EA7\u51FA\u7684\uFF09
+- 
+
+## \u6570\u636E
+| \u6307\u6807 | \u6708\u521D | \u6708\u672B | \u53D8\u5316 |
+| --- | --- | --- | --- |
+|  |  |  |  |
+
+## \u65F6\u95F4\u82B1\u5728\u54EA
+| \u65B9\u5411 | \u5927\u81F4\u5360\u6BD4 | \u503C\u4E0D\u503C |
+| --- | --- | --- |
+|  |  |  |
+
+## \u505A\u5F97\u597D\u7684
+- 
+
+## \u6CA1\u505A\u597D\u7684 / \u5361\u70B9
+- \u5361\u5728\uFF1A \u2014\u2014 \u539F\u56E0\uFF1A
+
+## \u4E0B\u4E2A\u6708\u53EA\u505A\u4E09\u4EF6
+1. 
+2. 
+3. 
+
+## \u8981\u505C\u6389\u7684\u4E8B
+- 
+
+`,
+  retro: `${FM([
+    "type: \u590D\u76D8",
+    "date: {{date}}",
+    "project: ",
+    "tags:",
+    "  - \u590D\u76D8"
+  ])}
+# {{title}} \xB7 \u590D\u76D8
+
+## \u80CC\u666F
+- \u76EE\u6807\uFF1A
+- \u5468\u671F\uFF1A
+- \u53C2\u4E0E\u4EBA\uFF1A
+
+## \u7ED3\u679C\u5148\u770B
+| \u9884\u671F | \u5B9E\u9645 | \u5DEE\u8DDD |
+| --- | --- | --- |
+|  |  |  |
+
+## \u65F6\u95F4\u7EBF
+- {{date}} 
+
+## \u505A\u5BF9\u7684\uFF08\u53EF\u590D\u7528\uFF09
+- 
+
+## \u505A\u9519\u7684\uFF08\u5199\u6E05\u89E6\u53D1\u70B9\u548C\u5F53\u65F6\u7684\u5224\u65AD\uFF09
+- 
+
+## \u6839\u56E0\uFF08\u8FDE\u95EE\u4E09\u5C42\uFF09
+1. \u8868\u8C61\uFF1A
+2. \u4E3A\u4EC0\u4E48\uFF1A
+3. \u66F4\u5E95\u5C42\uFF1A
+
+## \u4E0B\u6B21\u600E\u4E48\u505A\uFF08\u5177\u4F53\u5230\u52A8\u4F5C\uFF09
+- [ ] 
+
+## \u6C89\u6DC0
+- \u5199\u8FDB\u54EA\u4E2A\u6587\u6863 / \u6A21\u677F / \u6E05\u5355\uFF1A
+
+`,
+  requirement: `${FM([
+    "type: \u9700\u6C42",
+    "status: \u5F85\u8BC4\u5BA1",
+    "date: {{date}}",
+    "owner: ",
+    "tags:",
+    "  - \u9700\u6C42"
+  ])}
+# {{title}}
+
+## \u4E00\u53E5\u8BDD\u9700\u6C42
+\u8C01 \u2192 \u5728\u4EC0\u4E48\u573A\u666F \u2192 \u9047\u5230\u4EC0\u4E48\u95EE\u9898 \u2192 \u60F3\u8981\u4EC0\u4E48
+
+## \u7528\u6237\u4E0E\u573A\u666F
+- \u7528\u6237\uFF1A
+- \u4F7F\u7528\u9891\u7387\uFF1A
+- \u73B0\u5728\u600E\u4E48\u51D1\u5408\u89E3\u51B3\u7684\uFF1A
+
+## \u529F\u80FD\u70B9
+| \u7F16\u53F7 | \u529F\u80FD | \u4F18\u5148\u7EA7 | \u9A8C\u6536\u6807\u51C6 |
+| --- | --- | --- | --- |
+| R1 |  | P0 |  |
+
+## \u8FB9\u754C\u4E0E\u4E0D\u505A
+- \u4E0D\u505A\uFF1A
+- \u5F02\u5E38\u60C5\u51B5\uFF1A
+
+## \u4F9D\u8D56
+- \u63A5\u53E3 / \u6570\u636E\uFF1A
+- \u5176\u4ED6\u56E2\u961F\uFF1A
+
+## \u8BC4\u5BA1\u7ED3\u8BBA
+- \u7ED3\u8BBA\uFF1A\u901A\u8FC7 / \u6539\u540E\u518D\u8BC4 / \u4E0D\u505A
+- \u5F85\u786E\u8BA4\uFF1A
+
+## \u6392\u671F
+- \u5F00\u53D1\uFF1A
+- \u6D4B\u8BD5\uFF1A
+- \u4E0A\u7EBF\uFF1A
+
+`,
+  interview: `${FM([
+    "type: \u9762\u8BD5\u8BB0\u5F55",
+    "date: {{date}}",
+    "company: ",
+    "role: ",
+    "round: ",
+    "result: ",
+    "tags:",
+    "  - \u9762\u8BD5"
+  ])}
+# {{title}}
+
+## \u57FA\u672C\u4FE1\u606F
+- \u516C\u53F8 / \u5C97\u4F4D\uFF1A
+- \u8F6E\u6B21 / \u9762\u8BD5\u5B98\uFF1A
+- \u5F62\u5F0F\uFF1A\u7535\u8BDD / \u89C6\u9891 / \u73B0\u573A
+
+## \u95EE\u4E86\u4EC0\u4E48
+| \u95EE\u9898 | \u6211\u7684\u56DE\u7B54\u8981\u70B9 | \u7B54\u5F97\u600E\u6837 |
+| --- | --- | --- |
+|  |  |  |
+
+## \u624B\u6495 / \u767D\u677F\u9898
+\`\`\`
+\`\`\`
+
+## \u6211\u53CD\u95EE\u7684
+- 
+
+## \u590D\u76D8
+- \u7B54\u5F97\u597D\u7684\uFF1A
+- \u5361\u4F4F\u7684\uFF1A
+- \u4E0B\u6B21\u6539\u8FDB\uFF1A
+
+## \u5F85\u8865\u7684\u77E5\u8BC6\u70B9
+- [ ] 
+
+`,
+  content: `${FM([
+    "type: \u9009\u9898",
+    "date: {{date}}",
+    "platform: ",
+    "status: \u5F85\u5199",
+    "tags:",
+    "  - \u9009\u9898"
+  ])}
+# {{title}}
+
+## \u4E00\u53E5\u8BDD\u94A9\u5B50
+\u524D 3 \u79D2\u8981\u6293\u4F4F\u4EBA\u7684\u90A3\u53E5\u8BDD\uFF1A
+
+## \u7ED9\u8C01\u770B / \u89E3\u51B3\u4EC0\u4E48
+- \u53D7\u4F17\uFF1A
+- \u4ED6\u4EEC\u7684\u75DB\u70B9\uFF1A
+
+## \u7ED3\u6784
+1. \u94A9\u5B50\uFF1A
+2. \u51B2\u7A81 / \u53CD\u5E38\u8BC6\uFF1A
+3. \u8BBA\u8BC1\uFF08\u6700\u591A\u4E09\u4E2A\u70B9\uFF09\uFF1A
+4. \u6536\u5C3E / \u884C\u52A8\uFF1A
+
+## \u7D20\u6750
+- \u6848\u4F8B\uFF1A
+- \u6570\u636E\uFF1A
+- \u56FE / \u622A\u56FE\uFF1A
+
+## \u6807\u9898\u5907\u9009
+- 
+- 
+
+## \u53D1\u5E03\u4FE1\u606F
+- \u5E73\u53F0 / \u65F6\u95F4\uFF1A
+- \u6807\u7B7E\uFF1A
+
+## \u6570\u636E\u56DE\u6765\u586B
+- \u64AD\u653E / \u9605\u8BFB\uFF1A
+- \u5B8C\u64AD / \u6536\u85CF\uFF1A
+- \u4E0B\u6B21\u6539\u4EC0\u4E48\uFF1A
+
+`,
+  okr: `${FM([
+    "type: \u76EE\u6807",
+    "period: {{year}}-Q{{quarter}}",
+    "date: {{date}}",
+    "tags:",
+    "  - \u76EE\u6807"
+  ])}
+# {{year}} \u5E74 Q{{quarter}} \u76EE\u6807
+
+## \u8FD9\u4E2A\u5B63\u5EA6\u7684\u4E00\u53E5\u8BDD\u65B9\u5411
+
+
+## O1\uFF1A
+- KR1\uFF1A
+- KR2\uFF1A
+- KR3\uFF1A
+
+## O2\uFF1A
+- KR1\uFF1A
+- KR2\uFF1A
+
+## \u5173\u952E\u52A8\u4F5C\uFF08\u6BCF\u5468\u8981\u505A\u7684\uFF09
+| \u52A8\u4F5C | \u9891\u7387 | \u8C01 |
+| --- | --- | --- |
+|  |  |  |
+
+## \u8D44\u6E90\u4E0E\u969C\u788D
+- \u9700\u8981\uFF1A
+- \u53EF\u80FD\u5361\u5728\uFF1A
+
+## \u5468\u68C0\u67E5
+- W1\uFF1A
+- W2\uFF1A
+
+`,
+  task: `${FM([
+    "type: \u4EFB\u52A1",
+    "date: {{date}}",
+    "tags:",
+    "  - \u4EFB\u52A1"
+  ])}
+# {{date}} \u4EFB\u52A1
+
+## \u4ECA\u5929\u5FC5\u987B\u5B8C\u6210\uFF08\u4E09\u4EF6\u4EE5\u5185\uFF09
+- [ ] 
+- [ ] 
+- [ ] 
+
+## \u8FDB\u884C\u4E2D
+- [ ] \u4E8B\u9879 \u2014\u2014 \u8FDB\u5EA6 \u2014\u2014 \u5361\u5728
+
+## \u7A0D\u540E / \u7B49\u522B\u4EBA
+- [ ] 
+
+## \u5B8C\u6210\u8BB0\u5F55
+- 
+
+## \u660E\u5929\u7B2C\u4E00\u4EF6\u4E8B
+ 
+
+`,
+  api: `${FM([
+    "type: \u63A5\u53E3",
+    "date: {{date}}",
+    "service: ",
+    "tags:",
+    "  - \u63A5\u53E3"
+  ])}
+# {{title}}
+
+## \u57FA\u672C\u4FE1\u606F
+- \u670D\u52A1 / \u73AF\u5883\uFF1A
+- Base URL\uFF1A
+- \u9274\u6743\u65B9\u5F0F\uFF1A
+
+## \u8BF7\u6C42
+- \u65B9\u6CD5 / \u8DEF\u5F84\uFF1A\`GET /api/xxx\`
+- Query\uFF1A
+
+| \u53C2\u6570 | \u7C7B\u578B | \u5FC5\u586B | \u8BF4\u660E |
+| --- | --- | --- | --- |
+|  |  |  |  |
+
+- Body\uFF1A
+\`\`\`json
+{}
+\`\`\`
+
+## \u54CD\u5E94
+\`\`\`json
+{}
+\`\`\`
+
+| \u5B57\u6BB5 | \u7C7B\u578B | \u8BF4\u660E |
+| --- | --- | --- |
+|  |  |  |
+
+## \u9519\u8BEF\u7801
+| code | \u542B\u4E49 | \u5904\u7406 |
+| --- | --- | --- |
+|  |  |  |
+
+## \u8054\u8C03\u8BB0\u5F55
+- {{date}} 
+
+## \u793A\u4F8B\u8BF7\u6C42
+\`\`\`bash
+curl -X GET "https://example.com/api/xxx" -H "Authorization: Bearer $TOKEN"
+\`\`\`
+
+`,
+  release: `${FM([
+    "type: \u53D1\u5E03",
+    "date: {{date}}",
+    "version: ",
+    "tags:",
+    "  - \u53D1\u5E03"
+  ])}
+# {{title}} \u53D1\u5E03
+
+## \u7248\u672C\u4FE1\u606F
+- \u7248\u672C\u53F7\uFF1A
+- \u53D8\u66F4\u8303\u56F4\uFF1A
+- \u5F71\u54CD\u9762\uFF1A
+
+## \u53D1\u5E03\u524D
+- [ ] manifest \u7248\u672C\u53F7\u5DF2\u6539\uFF0C\u4E14\u4E0E git tag \u5B8C\u5168\u4E00\u81F4\uFF08\u4E0D\u5E26 v \u524D\u7F00\uFF09
+- [ ] \u6784\u5EFA\u4EA7\u7269\u9F50\u5168\uFF1Amain.js / manifest.json / styles.css
+- [ ] \u672C\u5730\u8DD1\u8FC7\u6D4B\u8BD5\uFF0C\u5173\u952E\u8DEF\u5F84\u624B\u70B9\u4E00\u904D
+- [ ] README / \u66F4\u65B0\u65E5\u5FD7\u5DF2\u5199
+- [ ] \u622A\u56FE / \u8BF4\u660E\u5DF2\u66F4\u65B0
+- [ ] \u65E7\u7248\u672C\u5DF2\u5907\u4EFD
+
+## \u53D1\u5E03
+- [ ] \u6253 tag \u5E76\u63A8\u9001\u5230 GitHub
+- [ ] Release \u9644\u4E0A\u5168\u90E8\u6587\u4EF6
+- [ ] \u5E02\u573A\u540E\u53F0\u70B9\u300C\u68C0\u67E5\u65B0\u7248\u672C\u300D
+- [ ] \u5BA1\u6838\u9879\u6E05\u96F6
+
+## \u53D1\u5E03\u540E\u9A8C\u8BC1
+- [ ] \u5E72\u51C0\u7684\u6D4B\u8BD5\u5E93\u80FD\u88C5\u4E0A
+- [ ] \u65E7\u7248\u672C\u5347\u7EA7\u4E0D\u4E22\u914D\u7F6E
+- [ ] \u4E0B\u8F7D\u94FE\u63A5\u53EF\u8BBF\u95EE
+
+## \u56DE\u6EDA\u65B9\u6848
+- 
+
+## \u590D\u76D8
+- 
+
+`,
+  travel: `${FM([
+    "type: \u65C5\u884C",
+    "date: {{date}}",
+    "tags:",
+    "  - \u65C5\u884C"
+  ])}
+# {{title}}
+
+## \u57FA\u672C\u4FE1\u606F
+- \u65F6\u95F4\uFF1A
+- \u4EBA\u6570\uFF1A
+- \u9884\u7B97\uFF1A
+- \u4EA4\u901A\uFF1A
+
+## \u884C\u7A0B
+| \u65E5\u671F | \u4E0A\u5348 | \u4E0B\u5348 | \u665A\u4E0A | \u4F4F\u54EA |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
+
+## \u5FC5\u53BB / \u5FC5\u5403
+- [ ] 
+
+## \u9884\u8BA2\u6E05\u5355
+- [ ] \u8F66\u7968 / \u673A\u7968\uFF1A
+- [ ] \u9152\u5E97\uFF1A
+- [ ] \u95E8\u7968\uFF1A
+
+## \u884C\u674E
+- \u8BC1\u4EF6 / \u5145\u7535\u5668 / \u5E38\u7528\u836F / \u96E8\u5177
+
+## \u82B1\u8D39
+| \u9879\u76EE | \u9884\u7B97 | \u5B9E\u9645 |
+| --- | --- | --- |
+|  |  |  |
+
+## \u56DE\u6765\u540E
+- \u7167\u7247\u653E\u54EA\uFF1A
+- \u503C\u5F97\u518D\u53BB\uFF1A
+- \u4E0B\u6B21\u6CE8\u610F\uFF1A
+
 `
 };
 
@@ -504,6 +987,7 @@ function buildContext(now, opts = {}) {
     year: String(now.getFullYear()),
     month: pad(now.getMonth() + 1),
     day: pad(now.getDate()),
+    quarter: String(Math.floor(now.getMonth() / 3) + 1),
     tags: "",
     tag: "",
     title: "",
@@ -546,6 +1030,16 @@ var DEFAULT_SETTINGS = {
   weeklyDir: "\u5468\u62A5",
   ideaDir: "\u7075\u611F",
   clipDir: "\u526A\u85CF",
+  monthlyDir: "\u6708\u5EA6",
+  retroDir: "\u590D\u76D8",
+  requirementDir: "\u9700\u6C42",
+  interviewDir: "\u9762\u8BD5",
+  contentDir: "\u9009\u9898",
+  okrDir: "\u76EE\u6807",
+  taskDir: "\u4EFB\u52A1",
+  apiDir: "\u63A5\u53E3",
+  releaseDir: "\u53D1\u5E03",
+  travelDir: "\u65C5\u884C",
   dateFormat: "YYYY-MM-DD",
   openAfterCreate: true
 };
@@ -559,7 +1053,17 @@ var FOLDER_KEYS = [
   ["bugDir", "\u6392\u969C\u76EE\u5F55"],
   ["weeklyDir", "\u5468\u62A5\u76EE\u5F55"],
   ["ideaDir", "\u7075\u611F\u76EE\u5F55"],
-  ["clipDir", "\u526A\u85CF\u76EE\u5F55"]
+  ["clipDir", "\u526A\u85CF\u76EE\u5F55"],
+  ["monthlyDir", "\u6708\u5EA6\u603B\u7ED3\u76EE\u5F55"],
+  ["retroDir", "\u590D\u76D8\u76EE\u5F55"],
+  ["requirementDir", "\u9700\u6C42\u76EE\u5F55"],
+  ["interviewDir", "\u9762\u8BD5\u76EE\u5F55"],
+  ["contentDir", "\u9009\u9898\u76EE\u5F55"],
+  ["okrDir", "\u76EE\u6807\u76EE\u5F55"],
+  ["taskDir", "\u4EFB\u52A1\u76EE\u5F55"],
+  ["apiDir", "\u63A5\u53E3\u76EE\u5F55"],
+  ["releaseDir", "\u53D1\u5E03\u76EE\u5F55"],
+  ["travelDir", "\u65C5\u884C\u76EE\u5F55"]
 ];
 var TitleModal = class extends import_obsidian.Modal {
   constructor(app, tpl, onSubmit) {

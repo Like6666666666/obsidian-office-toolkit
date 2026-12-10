@@ -145,8 +145,8 @@ function extOf(lang) {
 }
 
 /** 从光标所在行定位代码块；用奇偶配对判断开/闭围栏，避免误判段落 */
-export function findFenceRange(editor) {
-	const cur = editor.getCursor().line;
+export function findFenceRange(editor, atLine) {
+	const cur = typeof atLine === "number" ? atLine : editor.getCursor().line;
 	const n = editor.lineCount();
 	let start = -1;
 	let lang = "";

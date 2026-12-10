@@ -22,6 +22,16 @@ const DEFAULT_SETTINGS = {
 	weeklyDir: "周报",
 	ideaDir: "灵感",
 	clipDir: "剪藏",
+	monthlyDir: "月度",
+	retroDir: "复盘",
+	requirementDir: "需求",
+	interviewDir: "面试",
+	contentDir: "选题",
+	okrDir: "目标",
+	taskDir: "任务",
+	apiDir: "接口",
+	releaseDir: "发布",
+	travelDir: "旅行",
 	dateFormat: "YYYY-MM-DD",
 	openAfterCreate: true,
 };
@@ -37,6 +47,16 @@ const FOLDER_KEYS = [
 	["weeklyDir", "周报目录"],
 	["ideaDir", "灵感目录"],
 	["clipDir", "剪藏目录"],
+	["monthlyDir", "月度总结目录"],
+	["retroDir", "复盘目录"],
+	["requirementDir", "需求目录"],
+	["interviewDir", "面试目录"],
+	["contentDir", "选题目录"],
+	["okrDir", "目标目录"],
+	["taskDir", "任务目录"],
+	["apiDir", "接口目录"],
+	["releaseDir", "发布目录"],
+	["travelDir", "旅行目录"],
 ];
 
 /** 输入标题的弹窗：回车确认，留空则用默认标题 */

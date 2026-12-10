@@ -1,9 +1,9 @@
 {
 	"id": "ob-web-clipper",
 	"name": "Page Clipper",
-	"version": "1.1.1",
+	"version": "1.1.2",
 	"minAppVersion": "1.4.0",
-	"description": "把文章、博客、知乎、论坛（Discourse/V2EX/Reddit）、公众号等网页抓取正文并转成 Markdown 存进库，支持图片本地化、批量队列与可选 AI 摘要。",
+	"description": "Clip article, forum and Q&A pages into Markdown with site-specific rules, Readability fallback, local image download, batch queue, and optional AI summary.",
 	"author": "Obsidian Toolkit",
 	"isDesktopOnly": false
 }

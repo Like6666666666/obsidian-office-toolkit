@@ -18,6 +18,7 @@ import {
 	copyText,
 } from "./codeblock.js";
 import { callAI } from "./ai.js";
+import { getCandidates, planInsert, wordAtCursor, SUPPORTED_LANGS } from "./completion.js";
 
 const LANGS = [
 	"js", "ts", "python", "java", "go", "rust", "c", "cpp", "csharp",
@@ -31,6 +32,12 @@ const DEFAULT_SETTINGS = {
 	foldLines: 30,
 	defaultLang: "js",
 	codeNoteDir: "代码",
+	enableCompletion: true,
+	completionMinPrefix: 2,
+	completionMaxItems: 30,
+	completionKeywords: true,
+	completionSnippets: true,
+	completionFromDocument: true,
 	aiEnabled: false,
 	aiProvider: "ollama",
 	aiEndpoint: "http://10.204.0.169:11434",
@@ -116,7 +123,7 @@ class SnippetModal extends SuggestModal {
 	}
 }
 
-/* --------------------------- ;; 触发补全 --------------------------- */
+/* --------------------------- ;; 触发片段 --------------------------- */
 
 class SnippetSuggest extends EditorSuggest {
 	constructor(app, plugin) {
@@ -125,14 +132,17 @@ class SnippetSuggest extends EditorSuggest {
 	}
 
 	onTrigger(cursor, editor) {
-		if (findFenceRange(editor)) return null; // 代码块内部不触发
 		const before = editor.getLine(cursor.line).slice(0, cursor.ch);
 		const m = before.match(/;;([^\s;`]*)$/);
 		if (!m) return null;
+		// 光标正踩在围栏那一行上时不触发（避免把 ``` 改坏）
+		if (/^\s*(`{3,}|~{3,})/.test(editor.getLine(cursor.line))) return null;
+		const fence = findFenceRange(editor, cursor.line);
 		return {
 			start: { line: cursor.line, ch: cursor.ch - m[0].length },
 			end: cursor,
 			query: m[1],
+			inCode: !!fence,
 		};
 	}
 
@@ -153,8 +163,123 @@ class SnippetSuggest extends EditorSuggest {
 		const ctx = this.context;
 		if (!ctx) return;
 		const { editor } = ctx;
-		const insert = buildSnippetBlock(s, editor, ctx.start);
+		// 代码块内直接插正文，块外才包围栏
+		const insert = ctx.inCode ? s.code.replace(/\n+$/, "") : buildSnippetBlock(s, editor, ctx.start);
 		editor.replaceRange(insert, ctx.start, ctx.end);
+	}
+}
+
+/* --------------------------- 代码块内自动补全 --------------------------- */
+
+class CodeCompletionSuggest extends EditorSuggest {
+	constructor(app, plugin) {
+		super(app);
+		this.plugin = plugin;
+	}
+
+	onTrigger(cursor, editor) {
+		const s = this.plugin.settings;
+		if (!s.enableCompletion) return null;
+		const fence = findFenceRange(editor, cursor.line);
+		if (!fence) return null;
+		// 围栏行本身不补全
+		if (cursor.line === fence.start || cursor.line === fence.end) return null;
+		const line = editor.getLine(cursor.line) || "";
+		const before = line.slice(0, cursor.ch);
+		// ;; 交给片段补全处理，别两个弹窗抢
+		if (/;;[^\s;`]*$/.test(before)) return null;
+		const m = before.match(/([\w$@#.-]*[\w$@-])$/);
+		if (!m) return null;
+		if (m[1].length < Math.max(1, s.completionMinPrefix ?? 2)) return null;
+		return {
+			start: { line: cursor.line, ch: cursor.ch - m[1].length },
+			end: cursor,
+			query: m[1],
+			lang: fence.lang || s.defaultLang,
+		};
+	}
+
+	getSuggestions(context) {
+		return getCandidates({
+			editor: context.editor,
+			cursor: context.end,
+			lang: context.lang,
+			snippets: this.plugin.settings.snippets,
+			settings: this.plugin.settings,
+		});
+	}
+
+	renderSuggestion(c, el) {
+		const row = el.createDiv();
+		row.style.cssText = "display:flex;align-items:center;gap:8px;";
+		const main = row.createEl("span", { text: c.label });
+		main.style.cssText = "font-family:var(--font-monospace);font-size:13px;";
+		const badge = row.createEl("span", { text: c.kind });
+		badge.style.cssText =
+			"font-size:10px;padding:0 5px;border-radius:4px;color:var(--text-muted);border:1px solid var(--background-modifier-border);";
+		if (c.detail) {
+			const d = row.createEl("small", { text: c.detail });
+			d.style.cssText = "color:var(--text-faint);font-size:11px;white-space:nowrap;";
+		}
+	}
+
+	selectSuggestion(c) {
+		const ctx = this.context;
+		if (!ctx) return;
+		const { editor } = ctx;
+		const plan = planInsert(editor, ctx.start, c);
+		editor.replaceRange(plan.text, ctx.start, ctx.end);
+		editor.setCursor(plan.cursor);
+	}
+}
+
+/** 手动补全面板：光标在任意位置都能叫出来（Ctrl+P 搜「代码补全」） */
+class ManualCompletionModal extends SuggestModal {
+	constructor(app, plugin, onSubmit) {
+		super(app);
+		this.plugin = plugin;
+		this.onSubmit = onSubmit;
+		this.setPlaceholder("输入前缀筛选，回车插入");
+		this.items = [];
+	}
+
+	openWith(editor, cursor, lang) {
+		this.editor = editor;
+		this.lang = lang;
+		this.base = cursor;
+		this.items = getCandidates({
+			editor,
+			cursor,
+			lang,
+			snippets: this.plugin.settings.snippets,
+			settings: Object.assign({}, this.plugin.settings, {
+				completionMinPrefix: 0,
+				completionFromDocument: false,
+			}),
+		});
+		if (!this.items.length) {
+			new Notice(`没有可补全的内容（语言 ${lang}）`);
+			return;
+		}
+		this.open();
+	}
+
+	getSuggestions(query) {
+		const q = (query || "").toLowerCase();
+		if (!q) return this.items;
+		return this.items.filter((c) => c.label.toLowerCase().includes(q) || (c.detail || "").toLowerCase().includes(q));
+	}
+
+	renderSuggestion(c, el) {
+		el.createEl("div", { text: `${c.label}   〔${c.kind}〕` });
+		if (c.detail) {
+			const d = el.createEl("small", { text: c.detail });
+			d.style.color = "var(--text-muted)";
+		}
+	}
+
+	onChooseSuggestion(c) {
+		this.onSubmit(c);
 	}
 }
 
@@ -330,6 +455,34 @@ export default class CodeAssistPlugin extends Plugin {
 		});
 
 		this.registerEditorSuggest(new SnippetSuggest(this.app, this));
+		this.registerEditorSuggest(new CodeCompletionSuggest(this.app, this));
+
+		this.addCommand({
+			id: "trigger-completion",
+			name: "代码补全（手动呼出）",
+			editorCallback: (editor) => {
+				const cursor = editor.getCursor();
+				const fence = findFenceRange(editor);
+				const lang = (fence && fence.lang) || this.settings.defaultLang;
+				const w = wordAtCursor(editor, cursor);
+				const start = w ? w.start : cursor;
+				new ManualCompletionModal(this.app, this, (c) => {
+					const plan = planInsert(editor, start, c);
+					editor.replaceRange(plan.text, start, cursor);
+					editor.setCursor(plan.cursor);
+					new Notice(`已插入：${c.label}`);
+				}).openWith(editor, cursor, lang);
+			},
+		});
+
+		this.addCommand({
+			id: "list-completion-langs",
+			name: "查看支持补全的语言",
+			callback: () => {
+				new Notice(`代码补全支持：${SUPPORTED_LANGS.join("、")}`, 8000);
+			},
+		});
+
 		this.addSettingTab(new CodeAssistSettingTab(this.app, this));
 	}
 
@@ -502,6 +655,72 @@ class CodeAssistSettingTab extends PluginSettingTab {
 				await this.plugin.saveSettings();
 			}),
 		);
+
+		containerEl.createEl("h3", { text: "代码补全" });
+
+		new Setting(containerEl)
+			.setName("在代码块内自动补全")
+			.setDesc("在 ``` 围栏里打字时弹出候选：语言关键字模板、片段库、本文档已出现的标识符。")
+			.addToggle((t) =>
+				t.setValue(s.enableCompletion).onChange(async (v) => {
+					s.enableCompletion = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("触发所需最少字符")
+			.setDesc("默认 2：打到两个字符才弹窗，避免一直打扰。")
+			.addText((t) =>
+				t.setValue(String(s.completionMinPrefix)).onChange(async (v) => {
+					s.completionMinPrefix = Math.max(1, Math.min(6, parseInt(v, 10) || 2));
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("候选上限")
+			.addText((t) =>
+				t.setValue(String(s.completionMaxItems)).onChange(async (v) => {
+					s.completionMaxItems = Math.max(5, Math.min(80, parseInt(v, 10) || 30));
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("补全来源：语言关键字")
+			.setDesc(`支持 ${SUPPORTED_LANGS.join(" / ")}`)
+			.addToggle((t) =>
+				t.setValue(s.completionKeywords !== false).onChange(async (v) => {
+					s.completionKeywords = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("补全来源：片段库")
+			.setDesc("按片段名匹配，插入时只放正文，不带代码围栏。")
+			.addToggle((t) =>
+				t.setValue(s.completionSnippets !== false).onChange(async (v) => {
+					s.completionSnippets = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("补全来源：本文档已出现的词")
+			.setDesc("把你本篇里写过的变量名、函数名按出现频率排序后参与补全。")
+			.addToggle((t) =>
+				t.setValue(s.completionFromDocument !== false).onChange(async (v) => {
+					s.completionFromDocument = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		containerEl.createEl("p", {
+			text: "快捷键建议：设置 → 快捷键 → 搜「代码补全（手动呼出）」，绑到 Ctrl+Space；光标不在代码块里也能用。",
+			cls: "setting-item-description",
+		});
 
 		containerEl.createEl("h3", { text: "AI 辅助（可选）" });
 		new Setting(containerEl)

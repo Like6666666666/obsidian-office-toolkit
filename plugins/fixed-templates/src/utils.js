@@ -48,6 +48,7 @@ export function buildContext(now, opts = {}) {
 		year: String(now.getFullYear()),
 		month: pad(now.getMonth() + 1),
 		day: pad(now.getDate()),
+		quarter: String(Math.floor(now.getMonth() / 3) + 1),
 		tags: "",
 		tag: "",
 		title: "",

@@ -225,6 +225,9 @@ export class Plugin {
 	}
 	registerEditorSuggest(s) {
 		this.suggest = s;
+		this.suggests = this.suggests || [];
+		this.suggests.push(s);
+		return s;
 	}
 	registerEvent(e) {
 		this.lastEvent = e;

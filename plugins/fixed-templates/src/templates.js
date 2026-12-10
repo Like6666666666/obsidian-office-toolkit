@@ -87,6 +87,86 @@ export const TEMPLATES = [
 		askTitle: false,
 		aliases: ["clip", "剪藏", "网页"],
 	},
+	{
+		id: "monthly",
+		name: "月度总结",
+		folderKey: "monthly",
+		fileName: "{{year}}-{{month}} 月度总结",
+		askTitle: false,
+		aliases: ["monthly", "月度", "月报", "月总结"],
+	},
+	{
+		id: "retro",
+		name: "项目复盘",
+		folderKey: "retro",
+		fileName: "{{date:YYYY-MM-DD}} {{title}}",
+		askTitle: true,
+		aliases: ["retro", "复盘", "回顾", "总结"],
+	},
+	{
+		id: "requirement",
+		name: "需求评审",
+		folderKey: "requirement",
+		fileName: "{{title}}",
+		askTitle: true,
+		aliases: ["requirement", "需求", "评审", "prd"],
+	},
+	{
+		id: "interview",
+		name: "面试记录",
+		folderKey: "interview",
+		fileName: "{{date:YYYY-MM-DD}} {{title}}",
+		askTitle: true,
+		aliases: ["interview", "面试", "面经", "招聘"],
+	},
+	{
+		id: "content",
+		name: "内容选题",
+		folderKey: "content",
+		fileName: "{{title}}",
+		askTitle: true,
+		aliases: ["content", "选题", "脚本", "小红书", "公众号"],
+	},
+	{
+		id: "okr",
+		name: "季度目标",
+		folderKey: "okr",
+		fileName: "{{year}}-Q{{quarter}} 目标",
+		askTitle: false,
+		aliases: ["okr", "目标", "季度", "计划"],
+	},
+	{
+		id: "task",
+		name: "任务清单",
+		folderKey: "task",
+		fileName: "{{date:YYYY-MM-DD}} 任务",
+		askTitle: false,
+		aliases: ["task", "待办", "todolist", "清单"],
+	},
+	{
+		id: "api",
+		name: "接口记录",
+		folderKey: "api",
+		fileName: "{{title}}",
+		askTitle: true,
+		aliases: ["api", "接口", "文档", "联调"],
+	},
+	{
+		id: "release",
+		name: "发布检查清单",
+		folderKey: "release",
+		fileName: "{{date:YYYY-MM-DD}} {{title}} 发布",
+		askTitle: true,
+		aliases: ["release", "发布", "上架", "检查清单", "上线"],
+	},
+	{
+		id: "travel",
+		name: "旅行计划",
+		folderKey: "travel",
+		fileName: "{{date:YYYY-MM-DD}} {{title}}",
+		askTitle: true,
+		aliases: ["travel", "旅行", "行程", "攻略"],
+	},
 ];
 
 /** 模板文件在库里的文件名（不带 .md） */
@@ -101,6 +181,16 @@ export const TEMPLATE_FILES = {
 	weekly: "周报",
 	idea: "灵感速记",
 	clip: "网页剪藏",
+	monthly: "月度总结",
+	retro: "项目复盘",
+	requirement: "需求评审",
+	interview: "面试记录",
+	content: "内容选题",
+	okr: "季度目标",
+	task: "任务清单",
+	api: "接口记录",
+	release: "发布检查清单",
+	travel: "旅行计划",
 };
 
 const FM = (lines) => `---\n${lines.join("\n")}\n---\n`;
@@ -436,6 +526,399 @@ export const BUILTIN_TEMPLATES = {
 
 ## 我的批注
 
+
+`,
+	monthly: `${FM([
+		"type: 月度总结",
+		"month: {{year}}-{{month}}",
+		"date: {{date}}",
+		"tags:",
+		"  - 月度",
+	])}
+# {{year}} 年 {{month}} 月
+
+## 这个月最重要的一件事
+一句话写清，写不出来说明还没抓住重点：
+
+## 完成的事（有产出的）
+- 
+
+## 数据
+| 指标 | 月初 | 月末 | 变化 |
+| --- | --- | --- | --- |
+|  |  |  |  |
+
+## 时间花在哪
+| 方向 | 大致占比 | 值不值 |
+| --- | --- | --- |
+|  |  |  |
+
+## 做得好的
+- 
+
+## 没做好的 / 卡点
+- 卡在： —— 原因：
+
+## 下个月只做三件
+1. 
+2. 
+3. 
+
+## 要停掉的事
+- 
+
+`,
+	retro: `${FM([
+		"type: 复盘",
+		"date: {{date}}",
+		"project: ",
+		"tags:",
+		"  - 复盘",
+	])}
+# {{title}} · 复盘
+
+## 背景
+- 目标：
+- 周期：
+- 参与人：
+
+## 结果先看
+| 预期 | 实际 | 差距 |
+| --- | --- | --- |
+|  |  |  |
+
+## 时间线
+- {{date}} 
+
+## 做对的（可复用）
+- 
+
+## 做错的（写清触发点和当时的判断）
+- 
+
+## 根因（连问三层）
+1. 表象：
+2. 为什么：
+3. 更底层：
+
+## 下次怎么做（具体到动作）
+- [ ] 
+
+## 沉淀
+- 写进哪个文档 / 模板 / 清单：
+
+`,
+	requirement: `${FM([
+		"type: 需求",
+		"status: 待评审",
+		"date: {{date}}",
+		"owner: ",
+		"tags:",
+		"  - 需求",
+	])}
+# {{title}}
+
+## 一句话需求
+谁 → 在什么场景 → 遇到什么问题 → 想要什么
+
+## 用户与场景
+- 用户：
+- 使用频率：
+- 现在怎么凑合解决的：
+
+## 功能点
+| 编号 | 功能 | 优先级 | 验收标准 |
+| --- | --- | --- | --- |
+| R1 |  | P0 |  |
+
+## 边界与不做
+- 不做：
+- 异常情况：
+
+## 依赖
+- 接口 / 数据：
+- 其他团队：
+
+## 评审结论
+- 结论：通过 / 改后再评 / 不做
+- 待确认：
+
+## 排期
+- 开发：
+- 测试：
+- 上线：
+
+`,
+	interview: `${FM([
+		"type: 面试记录",
+		"date: {{date}}",
+		"company: ",
+		"role: ",
+		"round: ",
+		"result: ",
+		"tags:",
+		"  - 面试",
+	])}
+# {{title}}
+
+## 基本信息
+- 公司 / 岗位：
+- 轮次 / 面试官：
+- 形式：电话 / 视频 / 现场
+
+## 问了什么
+| 问题 | 我的回答要点 | 答得怎样 |
+| --- | --- | --- |
+|  |  |  |
+
+## 手撕 / 白板题
+\`\`\`
+\`\`\`
+
+## 我反问的
+- 
+
+## 复盘
+- 答得好的：
+- 卡住的：
+- 下次改进：
+
+## 待补的知识点
+- [ ] 
+
+`,
+	content: `${FM([
+		"type: 选题",
+		"date: {{date}}",
+		"platform: ",
+		"status: 待写",
+		"tags:",
+		"  - 选题",
+	])}
+# {{title}}
+
+## 一句话钩子
+前 3 秒要抓住人的那句话：
+
+## 给谁看 / 解决什么
+- 受众：
+- 他们的痛点：
+
+## 结构
+1. 钩子：
+2. 冲突 / 反常识：
+3. 论证（最多三个点）：
+4. 收尾 / 行动：
+
+## 素材
+- 案例：
+- 数据：
+- 图 / 截图：
+
+## 标题备选
+- 
+- 
+
+## 发布信息
+- 平台 / 时间：
+- 标签：
+
+## 数据回来填
+- 播放 / 阅读：
+- 完播 / 收藏：
+- 下次改什么：
+
+`,
+	okr: `${FM([
+		"type: 目标",
+		"period: {{year}}-Q{{quarter}}",
+		"date: {{date}}",
+		"tags:",
+		"  - 目标",
+	])}
+# {{year}} 年 Q{{quarter}} 目标
+
+## 这个季度的一句话方向
+
+
+## O1：
+- KR1：
+- KR2：
+- KR3：
+
+## O2：
+- KR1：
+- KR2：
+
+## 关键动作（每周要做的）
+| 动作 | 频率 | 谁 |
+| --- | --- | --- |
+|  |  |  |
+
+## 资源与障碍
+- 需要：
+- 可能卡在：
+
+## 周检查
+- W1：
+- W2：
+
+`,
+	task: `${FM([
+		"type: 任务",
+		"date: {{date}}",
+		"tags:",
+		"  - 任务",
+	])}
+# {{date}} 任务
+
+## 今天必须完成（三件以内）
+- [ ] 
+- [ ] 
+- [ ] 
+
+## 进行中
+- [ ] 事项 —— 进度 —— 卡在
+
+## 稍后 / 等别人
+- [ ] 
+
+## 完成记录
+- 
+
+## 明天第一件事
+ 
+
+`,
+	api: `${FM([
+		"type: 接口",
+		"date: {{date}}",
+		"service: ",
+		"tags:",
+		"  - 接口",
+	])}
+# {{title}}
+
+## 基本信息
+- 服务 / 环境：
+- Base URL：
+- 鉴权方式：
+
+## 请求
+- 方法 / 路径：\`GET /api/xxx\`
+- Query：
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+|  |  |  |  |
+
+- Body：
+\`\`\`json
+{}
+\`\`\`
+
+## 响应
+\`\`\`json
+{}
+\`\`\`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+|  |  |  |
+
+## 错误码
+| code | 含义 | 处理 |
+| --- | --- | --- |
+|  |  |  |
+
+## 联调记录
+- {{date}} 
+
+## 示例请求
+\`\`\`bash
+curl -X GET "https://example.com/api/xxx" -H "Authorization: Bearer $TOKEN"
+\`\`\`
+
+`,
+	release: `${FM([
+		"type: 发布",
+		"date: {{date}}",
+		"version: ",
+		"tags:",
+		"  - 发布",
+	])}
+# {{title}} 发布
+
+## 版本信息
+- 版本号：
+- 变更范围：
+- 影响面：
+
+## 发布前
+- [ ] manifest 版本号已改，且与 git tag 完全一致（不带 v 前缀）
+- [ ] 构建产物齐全：main.js / manifest.json / styles.css
+- [ ] 本地跑过测试，关键路径手点一遍
+- [ ] README / 更新日志已写
+- [ ] 截图 / 说明已更新
+- [ ] 旧版本已备份
+
+## 发布
+- [ ] 打 tag 并推送到 GitHub
+- [ ] Release 附上全部文件
+- [ ] 市场后台点「检查新版本」
+- [ ] 审核项清零
+
+## 发布后验证
+- [ ] 干净的测试库能装上
+- [ ] 旧版本升级不丢配置
+- [ ] 下载链接可访问
+
+## 回滚方案
+- 
+
+## 复盘
+- 
+
+`,
+	travel: `${FM([
+		"type: 旅行",
+		"date: {{date}}",
+		"tags:",
+		"  - 旅行",
+	])}
+# {{title}}
+
+## 基本信息
+- 时间：
+- 人数：
+- 预算：
+- 交通：
+
+## 行程
+| 日期 | 上午 | 下午 | 晚上 | 住哪 |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
+
+## 必去 / 必吃
+- [ ] 
+
+## 预订清单
+- [ ] 车票 / 机票：
+- [ ] 酒店：
+- [ ] 门票：
+
+## 行李
+- 证件 / 充电器 / 常用药 / 雨具
+
+## 花费
+| 项目 | 预算 | 实际 |
+| --- | --- | --- |
+|  |  |  |
+
+## 回来后
+- 照片放哪：
+- 值得再去：
+- 下次注意：
 
 `,
 };

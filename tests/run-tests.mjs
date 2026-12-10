@@ -279,18 +279,115 @@ await test("代码辅助插件：注册命令 + ;; 触发 + 片段插入", async
 	const plugin = new mod(app, { id: "ob-code-assist" });
 	await plugin.onload();
 	const ids = plugin.commands.map((c) => c.id);
-	for (const id of ["insert-snippet", "wrap-selection", "copy-current-block", "clean-current-block", "set-block-lang", "new-code-note", "ai-explain"]) {
+	for (const id of ["insert-snippet", "wrap-selection", "copy-current-block", "clean-current-block", "set-block-lang", "new-code-note", "ai-explain", "trigger-completion"]) {
 		assert.ok(ids.includes(id), `缺少命令 ${id}`);
 	}
+	assert.ok(plugin.suggests && plugin.suggests.length === 2, "应注册 ;; 与代码补全两个 suggest");
 
-	const suggest = plugin.suggest;
+	const snippetSuggest = plugin.suggests.find((s) => s.constructor.name === "SnippetSuggest");
 	const editor = fakeEditor(["正文 ;;fetch", "```js", ";;x", "```"], 0);
-	const ctx = suggest.onTrigger({ line: 0, ch: editor.getLine(0).length }, editor, null);
+	const ctx = snippetSuggest.onTrigger({ line: 0, ch: editor.getLine(0).length }, editor, null);
 	assert.ok(ctx, ";; 没有触发补全");
 	assert.equal(ctx.query, "fetch");
+	assert.equal(ctx.inCode, false);
 
-	editor._line = 2;
-	assert.equal(suggest.onTrigger({ line: 2, ch: 3 }, editor, null), null, "代码块内不应触发");
+	// 代码块内：;; 仍然可用，但插入裸代码
+	const inCode = snippetSuggest.onTrigger({ line: 2, ch: 3 }, editor, null);
+	assert.ok(inCode, "代码块内应该也能用 ;;");
+	assert.equal(inCode.inCode, true);
+});
+
+await test("代码补全：关键字 / 片段 / 文档词三类候选", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const { KEYWORDS } = completion;
+	for (const lang of ["js", "python", "bash", "sql", "html", "css", "go", "rust", "java", "c"]) {
+		assert.ok(KEYWORDS[lang] && KEYWORDS[lang].length >= 3, `${lang} 关键字太少`);
+	}
+
+	const editor = fakeEditor(["```python", "def foo():", "    total_count = 1", "    tot", "```"], 3);
+	const cursor = { line: 3, ch: 7 };
+	const cands = completion.getCandidates({
+		editor,
+		cursor,
+		lang: "python",
+		snippets: [{ name: "total 求和", lang: "python", desc: "累计", code: "sum(x)" }],
+		settings: { completionMinPrefix: 2 },
+	});
+	const labels = cands.map((c) => c.label);
+	assert.ok(labels.includes("total_count"), "没拿到文档里的词");
+	assert.ok(labels.includes("total 求和"), "没拿到片段");
+
+	const kw = completion.getCandidates({
+		editor: fakeEditor(["```js", "fo", "```"], 1),
+		cursor: { line: 1, ch: 2 },
+		lang: "js",
+		snippets: [],
+		settings: { completionMinPrefix: 2, completionFromDocument: false },
+	});
+	assert.ok(kw.some((c) => c.label === "for"), "js 的 for 没出来");
+});
+
+await test("代码补全：占位符填充与缩进", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const f = completion.fillTemplate("if (${1:cond}) {\n\t$0\n}");
+	assert.equal(f.text, "if (cond) {\n\t\n}");
+	assert.equal(f.offset, "if (".length);
+
+	const editor = {
+		getLine: (i) => ["```js", "    ", "```"][i],
+		lineCount: () => 3,
+	};
+	const plan = completion.planInsert(editor, { line: 1, ch: 4 }, { label: "for", body: "for (let ${1:i} = 0; ${1:i} < 3; ${1:i}++) {\n\t$0\n}" });
+	assert.match(plan.text, /^\n?for \(let i = 0/);
+	assert.match(plan.text, /\n {4}\t/);
+});
+
+await test("代码辅助插件：代码块内自动补全触发条件", async () => {
+	const plugin = new (await buildPlugin("code-assist3", "code-assist"))(app, { id: "ob-code-assist" });
+	await plugin.onload();
+	const compSuggest = plugin.suggests.find((s) => s.constructor.name === "CodeCompletionSuggest");
+	const editor = {
+		lines: ["前言", "```js", "  fo", "```"],
+		getLine(i) {
+			return this.lines[i];
+		},
+		getCursor() {
+			return { line: 2, ch: 4 };
+		},
+		lineCount() {
+			return this.lines.length;
+		},
+	};
+	assert.equal(compSuggest.onTrigger({ line: 0, ch: 2 }, editor, null), null, "代码块外不该触发");
+	const ctx = compSuggest.onTrigger({ line: 2, ch: 4 }, editor, null);
+	assert.ok(ctx, "代码块内应该触发");
+	assert.equal(ctx.query, "fo");
+	assert.equal(ctx.lang, "js");
+	const items = compSuggest.getSuggestions({ editor, end: { line: 2, ch: 4 }, lang: "js" });
+	assert.ok(items.length > 0);
+	assert.ok(items.some((c) => c.label === "for"));
+});
+
+await test("固定模板：20 个模板全部能建出来", async () => {
+	const app5 = mock.__createApp();
+	const plugin = new (await buildPlugin("fixed-templates5", "fixed-templates"))(app5, { id: "ob-fixed-templates" });
+	await plugin.onload();
+	const { TEMPLATES, BUILTIN_TEMPLATES, TEMPLATE_FILES } = await import("../plugins/fixed-templates/src/templates.js");
+	assert.equal(TEMPLATES.length, 20);
+	for (const tpl of TEMPLATES) {
+		assert.ok(BUILTIN_TEMPLATES[tpl.id], `${tpl.id} 缺正文`);
+		assert.ok(TEMPLATE_FILES[tpl.id], `${tpl.id} 缺模板文件名`);
+	}
+	plugin.settings.openAfterCreate = false;
+	for (const tpl of TEMPLATES) {
+		const file = await plugin.doCreate(tpl, `测试${tpl.name}`);
+		assert.ok(file && file.path.endsWith(".md"), `${tpl.id} 没建出文件`);
+		const content = app5.vault.__files.get(file.path);
+		assert.ok(content && content.length > 40, `${tpl.id} 内容太短`);
+		assert.ok(!content.includes("{{"), `${tpl.id} 还有没替换的变量`);
+	}
+	const cmdIds = plugin.commands.map((c) => c.id);
+	assert.ok(cmdIds.includes("new-release") && cmdIds.includes("new-api") && cmdIds.includes("new-okr"));
 });
 
 await test("代码辅助插件：工具条后处理器不重复包裹", async () => {
