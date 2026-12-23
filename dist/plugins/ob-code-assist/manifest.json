@@ -1,9 +1,9 @@
 {
 	"id": "ob-code-assist",
 	"name": "Code Assist",
-	"version": "1.2.1",
+	"version": "1.6.0",
 	"minAppVersion": "1.4.0",
-	"description": "In-editor code completion inside fenced code blocks (keyword templates, snippet library, note identifiers), plus a code block toolbar, ;; snippet expansion, selection wrapping, code cleaning, and optional local Ollama explanation.",
+	"description": "Autocomplete for code fences, math and Obsidian notes: 830 templates for Obsidian syntax/plugins (Dataview, Templater, Tasks, Charts), programming languages, LaTeX and JSON template packs, slash / code-block picker, block toolbar and snippets.",
 	"author": "Obsidian Toolkit",
 	"isDesktopOnly": false
 }

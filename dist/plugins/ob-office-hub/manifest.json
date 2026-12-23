@@ -1,9 +1,9 @@
 {
 	"id": "ob-office-hub",
 	"name": "Office Hub",
-	"version": "1.1.2",
+	"version": "1.5.0",
 	"minAppVersion": "1.4.0",
-	"description": "A sidebar panel plus right-click menus for .md and .canvas files: fixed note templates, web clipping, code snippets, and canvas-to-outline conversion.",
+	"description": "A sidebar panel plus right-click menus for .md and .canvas files: built-in web embeds, Obsidian syntax completion, code snippets, and canvas-to-outline conversion.",
 	"author": "Obsidian Toolkit",
 	"isDesktopOnly": false
 }

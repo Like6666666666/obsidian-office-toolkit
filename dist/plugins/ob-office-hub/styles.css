@@ -75,61 +75,6 @@
 	text-transform: uppercase;
 }
 
-.obhub-grid {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 8px;
-}
-
-.obhub-card {
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-	padding: 9px 10px;
-	border-radius: 8px;
-	border: 1px solid var(--background-modifier-border);
-	background: var(--background-secondary);
-	cursor: pointer;
-	text-align: left;
-	transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
-	box-shadow: none;
-}
-
-.obhub-card:hover {
-	background: var(--background-modifier-hover);
-	border-color: var(--interactive-accent);
-}
-
-.obhub-card:active {
-	transform: scale(0.98);
-}
-
-.obhub-card-icon {
-	font-size: 16px;
-	line-height: 1.2;
-}
-
-.obhub-card-body {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.obhub-card-title {
-	font-size: 13px;
-	font-weight: 500;
-	color: var(--text-normal);
-}
-
-.obhub-card-sub {
-	font-size: 11px;
-	color: var(--text-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
 .obhub-row {
 	display: flex;
 	gap: 8px;

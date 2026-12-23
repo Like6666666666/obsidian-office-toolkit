@@ -2,7 +2,7 @@ import { PluginSettingTab, Setting, Notice, requestUrl } from "obsidian";
 
 const REPO = "Like6666666666/obsidian-office-toolkit";
 const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/main/dist/plugins`;
-const PLUGIN_IDS = ["ob-office-hub", "ob-fixed-templates", "ob-code-assist", "ob-web-clipper"];
+const PLUGIN_IDS = ["ob-office-hub", "ob-fixed-templates", "ob-code-assist"];
 
 function cmpVer(a, b) {
 	const pa = String(a || "0").replace(/^v/i, "").split(/[.\-+]/).map((x) => parseInt(x, 10) || 0);
@@ -31,7 +31,7 @@ export class ToolkitUpdateSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("当前版本")
-			.setDesc(`v${this.plugin.manifest.version} · 更新只替换 4 个插件的 main.js / manifest.json / styles.css，data.json、模板和笔记都不会动。`);
+			.setDesc(`v${this.plugin.manifest.version} · 更新只替换 3 个插件的 main.js / manifest.json / styles.css，data.json、模板和笔记都不会动。`);
 
 		new Setting(containerEl)
 			.setName("检查更新")
@@ -113,7 +113,7 @@ export class ToolkitUpdateSettingTab extends PluginSettingTab {
 		try {
 			for (const id of PLUGIN_IDS) {
 				for (const file of ["main.js", "manifest.json", "styles.css"]) {
-					if (file === "styles.css" && (id === "ob-fixed-templates" || id === "ob-web-clipper")) continue;
+					if (file === "styles.css" && id === "ob-fixed-templates") continue;
 					try {
 						const res = await requestUrl({ url: `${RAW_BASE}/${id}/${file}`, cache: false });
 						if (res.status !== 200) continue;

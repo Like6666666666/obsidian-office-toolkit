@@ -21,7 +21,6 @@ const DEFAULT_SETTINGS = {
 	bugDir: "排障",
 	weeklyDir: "周报",
 	ideaDir: "灵感",
-	clipDir: "剪藏",
 	monthlyDir: "月度",
 	retroDir: "复盘",
 	requirementDir: "需求",
@@ -46,7 +45,6 @@ const FOLDER_KEYS = [
 	["bugDir", "排障目录"],
 	["weeklyDir", "周报目录"],
 	["ideaDir", "灵感目录"],
-	["clipDir", "剪藏目录"],
 	["monthlyDir", "月度总结目录"],
 	["retroDir", "复盘目录"],
 	["requirementDir", "需求目录"],
@@ -126,7 +124,7 @@ class PickTemplateModal extends SuggestModal {
 	renderSuggestion(tpl, el) {
 		el.createEl("div", { text: tpl.name });
 		const meta = el.createEl("small", {
-			text: `  → ${tpl.folderKey === "clip" ? "剪藏目录" : "对应目录"} · 文件名 ${tpl.fileName}`,
+			text: `  → 对应目录 · 文件名 ${tpl.fileName}`,
 		});
 		meta.style.color = "var(--text-muted)";
 	}

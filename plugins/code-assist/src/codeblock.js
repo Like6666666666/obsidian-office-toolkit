@@ -164,6 +164,85 @@ export function findFenceRange(editor, atLine) {
 	return null;
 }
 
+/**
+ * 定位光标所在的数学公式区域。
+ * 支持三种写法：$$ … $$、\[ … \]、\begin{env} … \end{env}。
+ * 单行写法（$$ E=mc^2 $$）也能识别。
+ */
+export function findMathRange(editor, atLine) {
+	const cur = typeof atLine === "number" ? atLine : editor.getCursor().line;
+	const n = editor.lineCount();
+	const at = (i) => editor.getLine(i) || "";
+
+	// $$ … $$
+	let open = -1;
+	for (let i = 0; i < n; i++) {
+		const s = at(i).trim();
+		if (!s.startsWith("$$")) continue;
+		const single = s.length > 4 && s.endsWith("$$");
+		if (single) {
+			if (i === cur) return { start: i, end: i, lang: "latex" };
+			continue;
+		}
+		if (open === -1) open = i;
+		else {
+			if (cur >= open && cur <= i) return { start: open, end: i, lang: "latex" };
+			open = -1;
+		}
+	}
+
+	// \[ … \]
+	open = -1;
+	for (let i = 0; i < n; i++) {
+		const s = at(i).trim();
+		if (s.startsWith("\\[")) {
+			const single = s.length > 4 && s.endsWith("\\]");
+			if (single) {
+				if (i === cur) return { start: i, end: i, lang: "latex" };
+				continue;
+			}
+			open = i;
+			continue;
+		}
+		if (s.startsWith("\\]") && open !== -1) {
+			if (cur >= open && cur <= i) return { start: open, end: i, lang: "latex" };
+			open = -1;
+		}
+	}
+
+	// \begin{env} … \end{env}，支持嵌套
+	const stack = [];
+	for (let i = 0; i < n; i++) {
+		const line = at(i);
+		const begins = line.match(/\\begin\{([\w*]+)\}/g) || [];
+		const ends = line.match(/\\end\{([\w*]+)\}/g) || [];
+		for (const b of begins) stack.push({ env: b.replace(/\\begin\{|\}/g, ""), line: i });
+		for (const e of ends) {
+			const env = e.replace(/\\end\{|\}/g, "");
+			for (let k = stack.length - 1; k >= 0; k--) {
+				if (stack[k].env !== env) continue;
+				const st = stack[k];
+				stack.length = k;
+				if (cur >= st.line && cur <= i) return { start: st.line, end: i, lang: "latex" };
+				break;
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * 统一入口：光标在代码围栏里就返回围栏，在公式块里就返回公式块。
+ * 补全与手动命令都用它，避免两边逻辑分叉。
+ */
+export function findCompletionRegion(editor, atLine) {
+	const fence = findFenceRange(editor, atLine);
+	if (fence) return { ...fence, kind: "fence" };
+	const math = findMathRange(editor, atLine);
+	if (math) return { ...math, kind: "math" };
+	return null;
+}
+
 /** 取光标所在代码块的内容（不含围栏） */
 export function readFencedCode(editor) {
 	const r = findFenceRange(editor);

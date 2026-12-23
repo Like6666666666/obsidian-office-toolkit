@@ -1,0 +1,43 @@
+{
+  "schema": "ob-code-assist-pack@1",
+  "id": "my-plugin",
+  "name": "My Plugin 语法包",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "groups": [
+    {
+      "id": "mywidget",
+      "name": "My Plugin 代码块",
+      "category": "Obsidian 插件",
+      "type": "codeblock",
+      "fence": "mywidget",
+      "aliases": ["my-widget", "mw"],
+      "items": [
+        {
+          "label": "card",
+          "detail": "卡片代码块",
+          "body": "title: ${1:卡片标题}\nitems:\n  - ${2:第一项}\n  - $0"
+        },
+        {
+          "label": "table",
+          "detail": "两列表格",
+          "body": "| ${1:列 A} | ${2:列 B} |\n| --- | --- |\n| $0 |  |"
+        }
+      ]
+    },
+    {
+      "id": "myplugin-inline",
+      "name": "My Plugin 行内语法",
+      "category": "Obsidian 插件",
+      "type": "markdown",
+      "aliases": ["myplugin", "mp"],
+      "items": [
+        {
+          "label": "myblock",
+          "detail": "行内提示块",
+          "body": "> [!myblock] ${1:标题}\n> $0"
+        }
+      ]
+    }
+  ]
+}

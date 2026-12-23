@@ -99,14 +99,6 @@ var TEMPLATES = [
     aliases: ["idea", "\u7075\u611F", "\u60F3\u6CD5"]
   },
   {
-    id: "clip",
-    name: "\u7F51\u9875\u526A\u85CF",
-    folderKey: "clip",
-    fileName: "{{title}}",
-    askTitle: false,
-    aliases: ["clip", "\u526A\u85CF", "\u7F51\u9875"]
-  },
-  {
     id: "monthly",
     name: "\u6708\u5EA6\u603B\u7ED3",
     folderKey: "monthly",
@@ -197,7 +189,6 @@ var TEMPLATE_FILES = {
   bug: "\u6392\u969C\u8BB0\u5F55",
   weekly: "\u5468\u62A5",
   idea: "\u7075\u611F\u901F\u8BB0",
-  clip: "\u7F51\u9875\u526A\u85CF",
   monthly: "\u6708\u5EA6\u603B\u7ED3",
   retro: "\u9879\u76EE\u590D\u76D8",
   requirement: "\u9700\u6C42\u8BC4\u5BA1",
@@ -517,32 +508,6 @@ var BUILTIN_TEMPLATES = {
 
 
 ## \u76F8\u5173
-
-
-`,
-  clip: `${FM([
-    "type: \u526A\u85CF",
-    "title: '{{title}}'",
-    "source: '{{source}}'",
-    "author: '{{author}}'",
-    "published: '{{published}}'",
-    "url: '{{url}}'",
-    "clipped: {{datetime}}",
-    "tags:",
-    "  - \u526A\u85CF",
-    "{{tags}}"
-  ])}
-# {{title}}
-
-> \u6765\u6E90\uFF1A[{{source}}]({{url}}) \xB7 {{author}} \xB7 {{published}}
-
-{{summary}}
-
-## \u6B63\u6587
-
-{{content}}
-
-## \u6211\u7684\u6279\u6CE8
 
 
 `,
@@ -1029,7 +994,6 @@ var DEFAULT_SETTINGS = {
   bugDir: "\u6392\u969C",
   weeklyDir: "\u5468\u62A5",
   ideaDir: "\u7075\u611F",
-  clipDir: "\u526A\u85CF",
   monthlyDir: "\u6708\u5EA6",
   retroDir: "\u590D\u76D8",
   requirementDir: "\u9700\u6C42",
@@ -1053,7 +1017,6 @@ var FOLDER_KEYS = [
   ["bugDir", "\u6392\u969C\u76EE\u5F55"],
   ["weeklyDir", "\u5468\u62A5\u76EE\u5F55"],
   ["ideaDir", "\u7075\u611F\u76EE\u5F55"],
-  ["clipDir", "\u526A\u85CF\u76EE\u5F55"],
   ["monthlyDir", "\u6708\u5EA6\u603B\u7ED3\u76EE\u5F55"],
   ["retroDir", "\u590D\u76D8\u76EE\u5F55"],
   ["requirementDir", "\u9700\u6C42\u76EE\u5F55"],
@@ -1124,7 +1087,7 @@ var PickTemplateModal = class extends import_obsidian.SuggestModal {
   renderSuggestion(tpl, el) {
     el.createEl("div", { text: tpl.name });
     const meta = el.createEl("small", {
-      text: `  \u2192 ${tpl.folderKey === "clip" ? "\u526A\u85CF\u76EE\u5F55" : "\u5BF9\u5E94\u76EE\u5F55"} \xB7 \u6587\u4EF6\u540D ${tpl.fileName}`
+      text: `  \u2192 \u5BF9\u5E94\u76EE\u5F55 \xB7 \u6587\u4EF6\u540D ${tpl.fileName}`
     });
     meta.style.color = "var(--text-muted)";
   }

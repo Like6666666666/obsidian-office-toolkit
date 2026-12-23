@@ -9,7 +9,6 @@ const PLUGINS = [
 	{ id: "ob-office-hub", dir: "office-hub", bundle: false },
 	{ id: "ob-fixed-templates", dir: "fixed-templates", bundle: false },
 	{ id: "ob-code-assist", dir: "code-assist", bundle: false },
-	{ id: "ob-web-clipper", dir: "web-clipper", bundle: true },
 ];
 
 async function main() {
@@ -45,6 +44,7 @@ async function main() {
 
 	// 模板库、说明、安装脚本一并放进 dist，整个文件夹就能交付
 	await cp(path.join(ROOT, "templates"), path.join(DIST, "模板"), { recursive: true });
+	await cp(path.join(ROOT, "examples"), path.join(DIST, "examples"), { recursive: true }).catch(() => {});
 	await cp(path.join(ROOT, "README.md"), path.join(DIST, "README.md"));
 	await cp(path.join(ROOT, "install.sh"), path.join(DIST, "install.sh"));
 	await cp(path.join(ROOT, "docs"), path.join(DIST, "docs"), { recursive: true }).catch(() => {});

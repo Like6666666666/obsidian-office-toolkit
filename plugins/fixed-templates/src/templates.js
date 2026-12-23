@@ -80,14 +80,6 @@ export const TEMPLATES = [
 		aliases: ["idea", "灵感", "想法"],
 	},
 	{
-		id: "clip",
-		name: "网页剪藏",
-		folderKey: "clip",
-		fileName: "{{title}}",
-		askTitle: false,
-		aliases: ["clip", "剪藏", "网页"],
-	},
-	{
 		id: "monthly",
 		name: "月度总结",
 		folderKey: "monthly",
@@ -180,7 +172,6 @@ export const TEMPLATE_FILES = {
 	bug: "排障记录",
 	weekly: "周报",
 	idea: "灵感速记",
-	clip: "网页剪藏",
 	monthly: "月度总结",
 	retro: "项目复盘",
 	requirement: "需求评审",
@@ -499,32 +490,6 @@ export const BUILTIN_TEMPLATES = {
 
 
 ## 相关
-
-
-`,
-	clip: `${FM([
-		"type: 剪藏",
-		"title: '{{title}}'",
-		"source: '{{source}}'",
-		"author: '{{author}}'",
-		"published: '{{published}}'",
-		"url: '{{url}}'",
-		"clipped: {{datetime}}",
-		"tags:",
-		"  - 剪藏",
-		"{{tags}}",
-	])}
-# {{title}}
-
-> 来源：[{{source}}]({{url}}) · {{author}} · {{published}}
-
-{{summary}}
-
-## 正文
-
-{{content}}
-
-## 我的批注
 
 
 `,

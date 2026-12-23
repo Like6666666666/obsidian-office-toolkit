@@ -29,7 +29,7 @@ var import_obsidian2 = require("obsidian");
 var import_obsidian = require("obsidian");
 var REPO = "Like6666666666/obsidian-office-toolkit";
 var RAW_BASE = `https://raw.githubusercontent.com/${REPO}/main/dist/plugins`;
-var PLUGIN_IDS = ["ob-office-hub", "ob-fixed-templates", "ob-code-assist", "ob-web-clipper"];
+var PLUGIN_IDS = ["ob-office-hub", "ob-fixed-templates", "ob-code-assist"];
 function cmpVer(a, b) {
   const pa = String(a || "0").replace(/^v/i, "").split(/[.\-+]/).map((x) => parseInt(x, 10) || 0);
   const pb = String(b || "0").replace(/^v/i, "").split(/[.\-+]/).map((x) => parseInt(x, 10) || 0);
@@ -52,7 +52,7 @@ var ToolkitUpdateSettingTab = class extends import_obsidian.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl("h3", { text: "\u7248\u672C\u4E0E\u66F4\u65B0" });
-    new import_obsidian.Setting(containerEl).setName("\u5F53\u524D\u7248\u672C").setDesc(`v${this.plugin.manifest.version} \xB7 \u66F4\u65B0\u53EA\u66FF\u6362 4 \u4E2A\u63D2\u4EF6\u7684 main.js / manifest.json / styles.css\uFF0Cdata.json\u3001\u6A21\u677F\u548C\u7B14\u8BB0\u90FD\u4E0D\u4F1A\u52A8\u3002`);
+    new import_obsidian.Setting(containerEl).setName("\u5F53\u524D\u7248\u672C").setDesc(`v${this.plugin.manifest.version} \xB7 \u66F4\u65B0\u53EA\u66FF\u6362 3 \u4E2A\u63D2\u4EF6\u7684 main.js / manifest.json / styles.css\uFF0Cdata.json\u3001\u6A21\u677F\u548C\u7B14\u8BB0\u90FD\u4E0D\u4F1A\u52A8\u3002`);
     new import_obsidian.Setting(containerEl).setName("\u68C0\u67E5\u66F4\u65B0").setDesc("\u4E0B\u8F7D\u6E90\u5199\u6B7B\u5728\u63D2\u4EF6\u5185\uFF0C\u53EF\u9009\u662F\u5426\u66F4\u65B0\u3002").addButton((b) => {
       this.btn = b;
       this.paint();
@@ -122,7 +122,7 @@ var ToolkitUpdateSettingTab = class extends import_obsidian.PluginSettingTab {
     try {
       for (const id of PLUGIN_IDS) {
         for (const file of ["main.js", "manifest.json", "styles.css"]) {
-          if (file === "styles.css" && (id === "ob-fixed-templates" || id === "ob-web-clipper")) continue;
+          if (file === "styles.css" && id === "ob-fixed-templates") continue;
           try {
             const res = await (0, import_obsidian.requestUrl)({ url: `${RAW_BASE}/${id}/${file}`, cache: false });
             if (res.status !== 200) continue;
@@ -148,19 +148,9 @@ var ToolkitUpdateSettingTab = class extends import_obsidian.PluginSettingTab {
 
 // plugins/office-hub/src/main.js
 var VIEW_TYPE = "ob-office-hub-view";
-var NEW_ACTIONS = [
-  { label: "\u65E5\u8BB0", sub: "\u4ECA\u5929\u5E72\u4E86\u4EC0\u4E48", icon: "\u{1F4D4}", cmd: "ob-fixed-templates:new-daily", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u4F1A\u8BAE\u7EAA\u8981", sub: "\u8BAE\u9898 \xB7 \u7ED3\u8BBA \xB7 \u5F85\u529E", icon: "\u{1F5D2}\uFE0F", cmd: "ob-fixed-templates:new-meeting", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u9879\u76EE\u7B14\u8BB0", sub: "\u76EE\u6807 \xB7 \u91CC\u7A0B\u7891 \xB7 \u98CE\u9669", icon: "\u{1F3AF}", cmd: "ob-fixed-templates:new-project", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u8BFB\u4E66\u7B14\u8BB0", sub: "\u6458\u5F55 \xB7 \u7406\u89E3 \xB7 \u884C\u52A8", icon: "\u{1F4DA}", cmd: "ob-fixed-templates:new-reading", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u4EE3\u7801\u7B14\u8BB0", sub: "\u573A\u666F \xB7 \u4EE3\u7801 \xB7 \u8E29\u5751", icon: "\u2328\uFE0F", cmd: "ob-fixed-templates:new-code", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u5B66\u4E60\u7B14\u8BB0", sub: "\u6982\u5FF5 \xB7 \u7528\u6CD5 \xB7 \u590D\u4E60", icon: "\u{1F9E0}", cmd: "ob-fixed-templates:new-study", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u6392\u969C\u8BB0\u5F55", sub: "\u73B0\u8C61 \xB7 \u6839\u56E0 \xB7 \u9884\u9632", icon: "\u{1F527}", cmd: "ob-fixed-templates:new-bug", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u5468\u62A5", sub: "\u5B8C\u6210 \xB7 \u963B\u585E \xB7 \u4E0B\u5468", icon: "\u{1F4CA}", cmd: "ob-fixed-templates:new-weekly", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u7075\u611F\u901F\u8BB0", sub: "\u4E00\u53E5\u8BDD\u6293\u4F4F\u5B83", icon: "\u{1F4A1}", cmd: "ob-fixed-templates:new-idea", need: "\u56FA\u5B9A\u6A21\u677F" },
-  { label: "\u7F51\u9875\u526A\u85CF", sub: "\u7A7A\u767D\u526A\u85CF\u7B14\u8BB0", icon: "\u2702\uFE0F", cmd: "ob-fixed-templates:new-clip", need: "\u56FA\u5B9A\u6A21\u677F" }
-];
 var CODE_ACTIONS = [
+  { label: "\u8865\u5168 Obsidian / \u63D2\u4EF6\u8BED\u6CD5", sub: "\u6B63\u6587 @@ / > [! / <% \u6216\u624B\u52A8\u547C\u51FA", cmd: "ob-code-assist:trigger-completion", need: "\u4EE3\u7801\u8F85\u52A9" },
+  { label: "\u6D4F\u89C8\u6A21\u677F\u5E93", sub: "Obsidian \u8BED\u6CD5 + \u63D2\u4EF6 + \u7F16\u7A0B\u8BED\u8A00", cmd: "ob-code-assist:browse-templates", need: "\u4EE3\u7801\u8F85\u52A9" },
   { label: "\u63D2\u5165\u4EE3\u7801\u7247\u6BB5", sub: "\u5F39\u7A97\u641C\u7D22\u7247\u6BB5\u5E93", cmd: "ob-code-assist:insert-snippet", need: "\u4EE3\u7801\u8F85\u52A9" },
   { label: "\u6E05\u6D17\u5F53\u524D\u4EE3\u7801\u5757", sub: "\u96F6\u5BBD\u5B57\u7B26 / NBSP / \u4E2D\u6587\u6807\u70B9", cmd: "ob-code-assist:clean-current-block", need: "\u4EE3\u7801\u8F85\u52A9" },
   { label: "\u751F\u6210\u4EE3\u7801\u7B14\u8BB0", sub: "\u628A\u9009\u4E2D\u4EE3\u7801\u53D8\u6210\u4E00\u7BC7\u7B14\u8BB0", cmd: "ob-code-assist:new-code-note", need: "\u4EE3\u7801\u8F85\u52A9" },
@@ -275,9 +265,9 @@ var OfficeHubPlugin = class extends import_obsidian2.Plugin {
     );
     this.addItem(
       menu,
-      "\u529E\u516C\u5DE5\u5177\u7BB1\uFF1A\u628A\u526A\u8D34\u677F\u94FE\u63A5\u526A\u85CF\u8FDB\u6765",
-      "scissors",
-      () => this.runCommand("ob-web-clipper:clip-clipboard", "\u7F51\u9875\u526A\u85CF")
+      "\u529E\u516C\u5DE5\u5177\u7BB1\uFF1A\u628A\u526A\u8D34\u677F\u94FE\u63A5\u5D4C\u5165\u8FD9\u7BC7\u7B14\u8BB0",
+      "globe",
+      () => this.runCommand("ob-code-assist:embed-clipboard", "\u4EE3\u7801\u8F85\u52A9")
     );
     this.addItem(
       menu,
@@ -302,9 +292,9 @@ var OfficeHubPlugin = class extends import_obsidian2.Plugin {
     );
     this.addItem(
       menu,
-      "\u529E\u516C\u5DE5\u5177\u7BB1\uFF1A\u628A\u526A\u8D34\u677F\u94FE\u63A5\u526A\u85CF\u8FDB\u6765",
-      "scissors",
-      () => this.runCommand("ob-web-clipper:clip-clipboard", "\u7F51\u9875\u526A\u85CF")
+      "\u529E\u516C\u5DE5\u5177\u7BB1\uFF1A\u65B0\u5EFA\u7F51\u9875\u5D4C\u5165\u7B14\u8BB0",
+      "globe",
+      () => this.runCommand("ob-code-assist:embed-web", "\u4EE3\u7801\u8F85\u52A9")
     );
     this.addItem(menu, "\u529E\u516C\u5DE5\u5177\u7BB1\uFF1A\u6253\u5F00\u9762\u677F", "briefcase", () => this.activateView());
   }
@@ -330,38 +320,22 @@ var OfficeHubPlugin = class extends import_obsidian2.Plugin {
     titleRow.appendChild(mk("span", "obhub-logo", "\u{1F4BC}"));
     titleRow.appendChild(mk("div", "obhub-title", "\u529E\u516C\u5DE5\u5177\u7BB1"));
     head.appendChild(titleRow);
-    head.appendChild(mk("div", "obhub-sub", "\u6A21\u677F \xB7 \u526A\u85CF \xB7 \u4EE3\u7801\uFF0C\u4E00\u4E2A\u9762\u677F\u641E\u5B9A"));
+    head.appendChild(mk("div", "obhub-sub", "\u6A21\u677F \xB7 \u5D4C\u5165 \xB7 \u4EE3\u7801\uFF0C\u4E00\u4E2A\u9762\u677F\u641E\u5B9A"));
     wrap.appendChild(head);
     const search = mk("div", "obhub-search");
     const input = mk("input", "obhub-search-input");
     input.type = "text";
-    input.placeholder = "\u641C\u7D22\uFF1A\u65E5\u8BB0 / \u526A\u85CF / \u7247\u6BB5 / \u753B\u5E03\u2026";
+    input.placeholder = "\u641C\u7D22\uFF1A\u5D4C\u5165 / \u7247\u6BB5 / \u6A21\u677F / \u753B\u5E03\u2026";
     search.appendChild(input);
     wrap.appendChild(search);
     const sections = [];
-    const newSec = section("\u5FEB\u901F\u65B0\u5EFA", "10 \u7C7B\u6A21\u677F\uFF0C\u70B9\u4E86\u5C31\u5EFA\u597D");
-    const grid = mk("div", "obhub-grid");
-    for (const a of NEW_ACTIONS) {
-      const card = mk("button", "obhub-card");
-      card.type = "button";
-      card.dataset.keywords = `${a.label} ${a.sub} \u65B0\u5EFA \u6A21\u677F ${a.cmd}`.toLowerCase();
-      card.appendChild(mk("span", "obhub-card-icon", a.icon));
-      card.appendChild(mk("span", "obhub-card-body"));
-      card.lastChild.appendChild(mk("span", "obhub-card-title", a.label));
-      card.lastChild.appendChild(mk("span", "obhub-card-sub", a.sub));
-      card.addEventListener("click", () => this.runCommand(a.cmd, a.need));
-      grid.appendChild(card);
-      card.dataset.searchText = card.dataset.keywords;
-    }
-    newSec.body.appendChild(grid);
-    sections.push(newSec.el);
-    const clipSec = section("\u7F51\u9875\u526A\u85CF", "\u6587\u7AE0 / \u77E5\u4E4E / \u8BBA\u575B\u90FD\u80FD\u6293");
+    const embedSec = section("\u7F51\u9875\u5D4C\u5165", "Obsidian \u81EA\u5E26 iframe / ![](YouTube) \u8BED\u6CD5\uFF0C\u4E0D\u6293\u6B63\u6587");
     const row = mk("div", "obhub-row");
     const urlInput = mk("input", "obhub-input");
     urlInput.type = "text";
-    urlInput.placeholder = "\u7C98\u8D34\u7F51\u5740\uFF0C\u56DE\u8F66\u5F00\u59CB\u526A\u85CF";
-    const clipBtn = mk("button", "obhub-primary", "\u526A\u85CF");
-    const doClip = async () => {
+    urlInput.placeholder = "\u7C98\u8D34\u7F51\u5740\uFF0C\u56DE\u8F66\u63D2\u5165\u5D4C\u5165\u8BED\u6CD5";
+    const embedBtn = mk("button", "obhub-primary", "\u5D4C\u5165");
+    const doEmbed = async () => {
       const url = urlInput.value.trim();
       if (!url) {
         new import_obsidian2.Notice("\u5148\u7C98\u8D34\u4E00\u4E2A\u7F51\u5740");
@@ -371,25 +345,22 @@ var OfficeHubPlugin = class extends import_obsidian2.Plugin {
         await navigator.clipboard.writeText(url);
       } catch (e) {
       }
-      if (!this.runCommand("ob-web-clipper:clip-clipboard", "\u7F51\u9875\u526A\u85CF")) {
-        this.runCommand("ob-web-clipper:clip-url", "\u7F51\u9875\u526A\u85CF");
-      }
+      this.runCommand("ob-code-assist:embed-clipboard", "\u4EE3\u7801\u8F85\u52A9");
     };
-    clipBtn.addEventListener("click", doClip);
+    embedBtn.addEventListener("click", doEmbed);
     urlInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") doClip();
+      if (e.key === "Enter") doEmbed();
     });
     row.appendChild(urlInput);
-    row.appendChild(clipBtn);
-    clipSec.body.appendChild(row);
-    const clipTools = mk("div", "obhub-chips");
-    clipTools.appendChild(chip("\u6279\u91CF\u526A\u85CF", "ob-web-clipper:clip-batch", this, "\u7F51\u9875\u526A\u85CF"));
-    clipTools.appendChild(chip("\u91CD\u65B0\u526A\u85CF\u672C\u7BC7", "ob-web-clipper:clip-current-source", this, "\u7F51\u9875\u526A\u85CF"));
-    clipTools.appendChild(chip("\u6253\u5F00\u526A\u85CF\u76EE\u5F55", "__open_clip_dir", this, "\u7F51\u9875\u526A\u85CF"));
-    clipSec.body.appendChild(clipTools);
-    clipSec.el.dataset.searchText = "\u526A\u85CF \u7F51\u9875 \u77E5\u4E4E \u8BBA\u575B \u6279\u91CF url";
-    sections.push(clipSec.el);
-    const codeSec = section("\u4EE3\u7801\u52A9\u624B", "\u7247\u6BB5\u3001\u6E05\u6D17\u3001\u590D\u5236\u3001\u751F\u6210\u7B14\u8BB0");
+    row.appendChild(embedBtn);
+    embedSec.body.appendChild(row);
+    const embedTools = mk("div", "obhub-chips");
+    embedTools.appendChild(chip("\u5F39\u7A97\u8F93\u5165\u7F51\u5740", "ob-code-assist:embed-web", this, "\u4EE3\u7801\u8F85\u52A9"));
+    embedTools.appendChild(chip("\u6D4F\u89C8\u5D4C\u5165\u8BED\u6CD5\u6A21\u677F", "ob-code-assist:browse-templates", this, "\u4EE3\u7801\u8F85\u52A9"));
+    embedSec.body.appendChild(embedTools);
+    embedSec.el.dataset.searchText = "\u5D4C\u5165 \u7F51\u9875 iframe youtube bilibili \u89C6\u9891 url";
+    sections.push(embedSec.el);
+    const codeSec = section("\u4EE3\u7801\u52A9\u624B", "Obsidian \u8BED\u6CD5\u8865\u5168\u3001\u7247\u6BB5\u3001\u6E05\u6D17\u3001\u590D\u5236\u3001\u751F\u6210\u7B14\u8BB0");
     const codeGrid = mk("div", "obhub-list");
     for (const a of CODE_ACTIONS) {
       const line = mk("button", "obhub-line");
@@ -415,8 +386,7 @@ var OfficeHubPlugin = class extends import_obsidian2.Plugin {
     const foot = mk("div", "obhub-foot");
     const statuses = [
       ["ob-fixed-templates", "\u56FA\u5B9A\u6A21\u677F"],
-      ["ob-code-assist", "\u4EE3\u7801\u8F85\u52A9"],
-      ["ob-web-clipper", "\u7F51\u9875\u526A\u85CF"]
+      ["ob-code-assist", "\u4EE3\u7801\u8F85\u52A9"]
     ];
     for (const [id, name] of statuses) {
       const on = this.isEnabled(id);
@@ -441,24 +411,7 @@ var OfficeHubPlugin = class extends import_obsidian2.Plugin {
       const btn = e.target.closest("button");
       if (!btn) return;
       if (btn.dataset.special === "canvas") this.canvasOutlineFromActive();
-      if (btn.dataset.special === "clipdir") this.openClipDir();
     });
-  }
-  openClipDir() {
-    var _a, _b;
-    const dir = (this.settingsDir("ob-web-clipper", "clipDir") || "\u526A\u85CF").trim();
-    const f = this.app.vault.getAbstractFileByPath((0, import_obsidian2.normalizePath)(dir));
-    if (f) {
-      (_b = (_a = this.app.workspace).openLinkText) == null ? void 0 : _b.call(_a, f.path, "", true);
-      new import_obsidian2.Notice(`\u526A\u85CF\u76EE\u5F55\uFF1A${dir}`);
-    } else {
-      new import_obsidian2.Notice(`\u526A\u85CF\u76EE\u5F55\u8FD8\u4E0D\u5B58\u5728\uFF1A${dir}`);
-    }
-  }
-  settingsDir(pluginId, key) {
-    var _a, _b, _c, _d, _e;
-    const p = (_b = (_a = this.app.plugins) == null ? void 0 : _a.plugins) == null ? void 0 : _b[pluginId];
-    return ((_c = p == null ? void 0 : p.settings) == null ? void 0 : _c[key]) || ((_e = (_d = p == null ? void 0 : p.instance) == null ? void 0 : _d.settings) == null ? void 0 : _e[key]) || "";
   }
   canvasOutlineFromActive() {
     const file = this.app.workspace.getActiveFile();

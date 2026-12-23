@@ -33,11 +33,10 @@ const m = await import(pathToFileURL(outfile).href);
 const Cls = m.default?.default || m.default;
 
 const app = mock.__createApp();
-// 让三个子插件显示为已启用
+// 让两个子插件显示为已启用
 app.plugins.plugins = {
 	"ob-fixed-templates": { settings: {} },
 	"ob-code-assist": { settings: {} },
-	"ob-web-clipper": { settings: { clipDir: "剪藏" } },
 };
 
 const plugin = new Cls(app, { id: "ob-office-hub" });
@@ -70,7 +69,7 @@ const sections = [...root.querySelectorAll(".obhub-section")].map((sec) => {
 	}
 	const row = sec.querySelector(".obhub-row");
 	if (row) {
-		out.kind = "clip";
+		out.kind = "embed";
 		out.placeholder = row.querySelector(".obhub-input")?.placeholder || "";
 		out.button = textOf(row.querySelector(".obhub-primary"));
 	}

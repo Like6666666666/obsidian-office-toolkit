@@ -52,105 +52,6 @@ mock.__setDocument(dom.window.document);
 
 /* ---------------------------- 直接测纯函数 ---------------------------- */
 
-const md = await import("../plugins/web-clipper/src/markdown.js");
-const extract = await import("../plugins/web-clipper/src/extract.js");
-const fetchMod = await import("../plugins/web-clipper/src/fetch.js");
-
-await test("HTML→Markdown：标题/加粗/链接/列表/表格/代码块/引用", () => {
-	const html = `
-		<h2>小标题</h2>
-		<p>一段 <strong>重点</strong> 和 <a href="/rel">链接</a>，还有 <code>inline()</code>。</p>
-		<ul><li>第一项</li><li>第二项<ul><li>嵌套项</li></ul></li></ul>
-		<table><tr><th>列A</th><th>列B</th></tr><tr><td>1</td><td>2</td></tr></table>
-		<pre><code class="language-js">const a = 1;
-const b = 2;</code></pre>
-		<blockquote>一句引用</blockquote>`;
-	const { document } = new JSDOM(`<div id="r">${html}</div>`, { url: "https://example.com" }).window;
-	const { markdown } = md.nodeToMarkdown(document.querySelector("#r"), "https://example.com/post");
-	assert.match(markdown, /## 小标题/);
-	assert.match(markdown, /\*\*重点\*\*/);
-	assert.match(markdown, /\[链接\]\(https:\/\/example\.com\/rel\)/);
-	assert.match(markdown, /- 第一项/);
-	assert.match(markdown, /  - 嵌套项/);
-	assert.match(markdown, /\| 列A \| 列B \|/);
-	assert.match(markdown, /```js/);
-	assert.match(markdown, /> 一句引用/);
-});
-
-await test("HTML→Markdown：懒加载图片取 data-src", () => {
-	const html = `<div><img data-src="https://cdn.example.com/a.png" src="data:image/gif;base64,R0lGOD"></div>`;
-	const { document } = new JSDOM(html, { url: "https://example.com" }).window;
-	const r = md.nodeToMarkdown(document.querySelector("div"), "https://example.com");
-	assert.match(r.markdown, /!\[\]\(https:\/\/cdn\.example\.com\/a\.png\)/);
-	assert.equal(r.images.length, 1);
-});
-
-await test("cleanupMarkdown：压缩连续空行", () => {
-	const out = md.cleanupMarkdown("a\n\n\n\nb\n\n");
-	assert.equal(out, "a\n\nb");
-});
-
-/* ---------------------------- 真实页面解析 ---------------------------- */
-
-const csdnHtml = await readFile(path.join(ROOT, "tests/fixtures-csdn.html"), "utf8");
-
-await test("解析真实 CSDN 页面：标题/作者/时间/正文长度", () => {
-	const a = extract.extractFromHtml(csdnHtml, "https://blog.csdn.net/blogdevteam/article/details/126135357");
-	assert.equal(a.site, "csdn");
-	assert.match(a.title, /CSDN帐号管理规范/);
-	assert.match(a.author, /CSDN官方博客/);
-	assert.match(a.published, /2022-08-03/);
-	assert.ok(a.textLength > 1000, `正文太短：${a.textLength}`);
-	assert.ok(!/\n ###/m.test(a.markdown), "出现了行首多余空格");
-});
-
-await test("解析知乎专栏（模拟 DOM）", () => {
-	const html = `<html><head><meta property="og:title" content="如何做笔记"><meta name="author" content="张三"></head>
-	<body><div class="Post-RichTextContainer"><h1>正文标题</h1><p>这是知乎专栏的正文内容，用来验证专用 selector 能命中。</p>
-	<p>第二段，包含 <strong>重点</strong>。</p></div></body></html>`;
-	const a = extract.extractFromHtml(html, "https://zhuanlan.zhihu.com/p/123456");
-	assert.equal(a.site, "zhihu");
-	assert.equal(a.title, "如何做笔记");
-	assert.equal(a.author, "张三");
-	assert.match(a.markdown, /这是知乎专栏的正文内容/);
-});
-
-await test("Discourse JSON 转 Markdown（含回复）", () => {
-	const api = {
-		kind: "discourse",
-		data: {
-			title: "如何配置 Obsidian 同步",
-			post_stream: {
-				posts: [
-					{
-						username: "alice",
-						created_at: "2026-01-02T03:04:05Z",
-						cooked: "<p>主帖内容，讲同步方案。</p>",
-					},
-					{
-						username: "bob",
-						created_at: "2026-01-03T00:00:00Z",
-						cooked: "<p>我推荐 Syncthing。</p>",
-					},
-				],
-			},
-		},
-	};
-	const a = extract.extractFromJson(api, "https://forum.example.com/t/topic/123");
-	assert.equal(a.title, "如何配置 Obsidian 同步");
-	assert.match(a.markdown, /主帖内容/);
-	assert.match(a.markdown, /## 回复（1）/);
-	assert.match(a.markdown, /bob/);
-});
-
-await test("站点识别", () => {
-	assert.equal(fetchMod.detectSite("https://zhuanlan.zhihu.com/p/1"), "zhihu");
-	assert.equal(fetchMod.detectSite("https://www.v2ex.com/t/1"), "v2ex");
-	assert.equal(fetchMod.detectSite("https://mp.weixin.qq.com/s/abc"), "wechat");
-	assert.equal(fetchMod.detectSite("https://forum.example.com/t/a/1"), "generic");
-	assert.equal(fetchMod.detectSite("https://blog.csdn.net/x/article/details/1"), "csdn");
-});
-
 /* ---------------------------- 代码辅助 ---------------------------- */
 
 const codeblock = await import("../plugins/code-assist/src/codeblock.js");
@@ -279,7 +180,7 @@ await test("代码辅助插件：注册命令 + ;; 触发 + 片段插入", async
 	const plugin = new mod(app, { id: "ob-code-assist" });
 	await plugin.onload();
 	const ids = plugin.commands.map((c) => c.id);
-	for (const id of ["insert-snippet", "wrap-selection", "copy-current-block", "clean-current-block", "set-block-lang", "new-code-note", "ai-explain", "trigger-completion"]) {
+	for (const id of ["insert-snippet", "wrap-selection", "copy-current-block", "clean-current-block", "set-block-lang", "new-code-note", "ai-explain", "trigger-completion", "embed-web", "embed-clipboard"]) {
 		assert.ok(ids.includes(id), `缺少命令 ${id}`);
 	}
 	assert.ok(plugin.suggests && plugin.suggests.length === 2, "应注册 ;; 与代码补全两个 suggest");
@@ -368,12 +269,13 @@ await test("代码辅助插件：代码块内自动补全触发条件", async ()
 	assert.ok(items.some((c) => c.label === "for"));
 });
 
-await test("固定模板：20 个模板全部能建出来", async () => {
+await test("固定模板：19 个模板全部能建出来（已移除网页剪藏）", async () => {
 	const app5 = mock.__createApp();
 	const plugin = new (await buildPlugin("fixed-templates5", "fixed-templates"))(app5, { id: "ob-fixed-templates" });
 	await plugin.onload();
 	const { TEMPLATES, BUILTIN_TEMPLATES, TEMPLATE_FILES } = await import("../plugins/fixed-templates/src/templates.js");
-	assert.equal(TEMPLATES.length, 20);
+	assert.equal(TEMPLATES.length, 19);
+	assert.ok(!TEMPLATES.some((t) => t.id === "clip"), "网页剪藏模板应已删除");
 	for (const tpl of TEMPLATES) {
 		assert.ok(BUILTIN_TEMPLATES[tpl.id], `${tpl.id} 缺正文`);
 		assert.ok(TEMPLATE_FILES[tpl.id], `${tpl.id} 缺模板文件名`);
@@ -401,109 +303,6 @@ await test("代码辅助插件：工具条后处理器不重复包裹", async ()
 	assert.equal(host.querySelectorAll(".obca-wrap").length, 1);
 });
 
-/* ---------------------------- 插件整体：网页剪藏 ---------------------------- */
-
-await test("网页剪藏插件：单篇剪藏落库 + frontmatter 合法", async () => {
-	const mod = await buildPlugin("web-clipper", "web-clipper");
-	const plugin = new mod(app, { id: "ob-web-clipper" });
-	await plugin.onload();
-	plugin.settings.openAfterCreate = false;
-	plugin.settings.downloadImages = false;
-	plugin.settings.aiSummary = false;
-
-	mock.__mockResponse("https://blog.csdn.net/blogdevteam/article/details/126135357", {
-		status: 200,
-		text: csdnHtml,
-		headers: { "content-type": "text/html; charset=utf-8" },
-	});
-
-	const file = await plugin.clipOne("https://blog.csdn.net/blogdevteam/article/details/126135357", { silent: true });
-	assert.ok(file, "没有生成笔记");
-	const content = app.vault.__files.get(file.path);
-	const fm = yaml.load(content.match(/^---\n[\s\S]*?\n---\n/)[0].replace(/^---\n/, "").replace(/\n---\n$/, ""));
-	assert.equal(fm.type, "剪藏");
-	assert.match(fm.title, /CSDN帐号管理规范/);
-	assert.equal(fm.url, "https://blog.csdn.net/blogdevteam/article/details/126135357");
-	assert.match(fm.clipped, /^\d{4}-\d{2}-\d{2}/);
-	assert.match(content, /# CSDN帐号管理规范/);
-
-	// 去重：再剪一次应跳过
-	const again = await plugin.clipOne("https://blog.csdn.net/blogdevteam/article/details/126135357", { silent: true });
-	assert.equal(again, null);
-});
-
-await test("网页剪藏插件：Jina Markdown 通道", async () => {
-	const mod = await buildPlugin("web-clipper2", "web-clipper");
-	const plugin = new mod(app, { id: "ob-web-clipper" });
-	await plugin.onload();
-	plugin.settings.openAfterCreate = false;
-	plugin.settings.downloadImages = false;
-	plugin.settings.skipExisting = false;
-
-	mock.__mockResponse("https://zhuanlan.zhihu.com/p/777", {
-		status: 403,
-		text: "<html><body>安全验证</body></html>",
-	});
-	mock.__mockResponse("https://r.jina.ai/https://zhuanlan.zhihu.com/p/777", {
-		status: 200,
-		text: "Title: 知乎上的好文章\nURL Source: https://zhuanlan.zhihu.com/p/777\nPublished Time: 2026-01-01\nMarkdown Content:\n\n正文第一段，讲清楚这篇文章在说什么，以及为什么值得读完。这里的文字要足够长，才能通过剪藏插件对正文长度的最低要求。\n\n## 小标题\n\n正文第二段，继续展开细节，并且给出一个可以照着做的步骤。每一步都写清楚，避免读者卡住。\n\n- 要点一\n- 要点二\n- 要点三\n\n最后一段收尾，顺便提醒一句：收藏不等于学会。",
-	});
-
-	const file = await plugin.clipOne("https://zhuanlan.zhihu.com/p/777", { silent: true });
-	const content = app.vault.__files.get(file.path);
-	assert.match(content, /知乎上的好文章/);
-	assert.match(content, /正文第一段/);
-	assert.match(content, /## 小标题/);
-});
-
-await test("网页剪藏插件：批量队列统计成功与失败", async () => {
-	const mod = await buildPlugin("web-clipper3", "web-clipper");
-	const plugin = new mod(app, { id: "ob-web-clipper" });
-	await plugin.onload();
-	plugin.settings.openAfterCreate = false;
-	plugin.settings.downloadImages = false;
-	plugin.settings.skipExisting = false;
-
-	mock.__mockResponse("https://example.com/ok", {
-		status: 200,
-		text: `<html><body><article><h1>好文章</h1><p>${"正文内容。".repeat(50)}</p></article></body></html>`,
-	});
-	// 失败：没有配置响应
-	mock.__notices().length = 0;
-	await plugin.clipQueue(["https://example.com/ok", "https://example.com/fail"]);
-	const notes = mock.__notices().join("\n");
-	assert.match(notes, /剪藏完成：成功 1 篇/);
-	assert.match(notes, /失败 1 篇/);
-});
-
-await test("网页剪藏插件：图片下载到本地并改写链接", async () => {
-	const mod = await buildPlugin("web-clipper4", "web-clipper");
-	const plugin = new mod(app, { id: "ob-web-clipper" });
-	await plugin.onload();
-	plugin.settings.openAfterCreate = false;
-	plugin.settings.downloadImages = true;
-	plugin.settings.skipExisting = false;
-	plugin.settings.useJina = false;
-
-	const articleHtml = `<html><body><article><h1>带图的文章</h1>
-		<p>${"这一段用来凑够正文长度，确保剪藏不会因为太短被拒绝。".repeat(6)}</p>
-		<p><img src="https://cdn.example.com/pic.png" alt="示意图"></p></article></body></html>`;
-	mock.__mockResponse("https://example.com/with-image", { status: 200, text: articleHtml });
-	mock.__mockResponse("https://cdn.example.com/pic.png", {
-		status: 200,
-		arrayBuffer: Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"), Buffer.alloc(300, 7)]),
-		headers: { "content-type": "image/png" },
-	});
-
-	const file = await plugin.clipOne("https://example.com/with-image", { silent: true });
-	const content = app.vault.__files.get(file.path);
-	assert.match(content, /!\[示意图\]\(附件\/剪藏\/.+-1\.png\)/);
-
-	const attachments = [...app.vault.__files.keys()].filter((p) => p.startsWith("附件/剪藏/"));
-	assert.equal(attachments.length, 1, "附件没有被写入");
-	assert.ok(!content.includes("https://cdn.example.com/pic.png"), "原图链接没有被替换");
-});
-
 /* ---------------------------- 办公面板 ---------------------------- */
 
 await test("办公面板：ribbon、命令、右键菜单（.md / .canvas）", async () => {
@@ -524,7 +323,7 @@ await test("办公面板：ribbon、命令、右键菜单（.md / .canvas）", a
 	assert.ok(mdTitles.some((t) => t.includes("打开面板")));
 	assert.ok(mdTitles.some((t) => t.includes("新建日记")));
 	assert.ok(mdTitles.some((t) => t.includes("插入模板")));
-	assert.ok(mdTitles.some((t) => t.includes("剪贴板链接")));
+	assert.ok(mdTitles.some((t) => t.includes("嵌入这篇笔记")));
 
 	// .canvas 右键
 	const canvasFile = new mock.TFile("画布/项目.canvas");
@@ -534,6 +333,7 @@ await test("办公面板：ribbon、命令、右键菜单（.md / .canvas）", a
 	assert.ok(cTitles.some((t) => t.includes("转成大纲")));
 	assert.ok(cTitles.some((t) => t.includes("新建项目笔记")));
 	assert.ok(cTitles.some((t) => t.includes("打开面板")));
+	assert.ok(cTitles.some((t) => t.includes("网页嵌入")));
 
 	// 非 md/canvas 不出现
 	const pdf = new mock.TFile("附件/a.pdf");
@@ -555,21 +355,24 @@ await test("办公面板：DOM 结构与搜索过滤", async () => {
 	const root = dom.window.document.createElement("div");
 	plugin.renderPanel(root);
 
-	assert.equal(root.querySelectorAll(".obhub-card").length, 10, "新建卡片数量不对");
+	assert.equal(root.querySelectorAll(".obhub-card").length, 0, "面板不应再有快速新建卡片");
 	assert.ok(root.querySelector(".obhub-search-input"), "缺少搜索框");
-	assert.ok(root.querySelector(".obhub-input"), "缺少剪藏输入框");
-	assert.ok(root.querySelector(".obhub-primary"), "缺少剪藏按钮");
-	assert.equal(root.querySelectorAll(".obhub-section").length, 4, "分区数量不对");
-	assert.ok(root.querySelectorAll(".obhub-line").length >= 4, "代码区按钮不足");
+	assert.ok(root.querySelector(".obhub-input"), "缺少网页嵌入输入框");
+	assert.ok(root.querySelector(".obhub-primary"), "缺少嵌入按钮");
+	assert.equal(root.querySelectorAll(".obhub-section").length, 3, "分区数量不对");
+	assert.ok(root.querySelectorAll(".obhub-line").length >= 5, "代码区按钮不足");
+	const allText = root.textContent || "";
+	assert.ok(!allText.includes("快速新建"), "面板不应再出现快速新建");
+	assert.ok(!allText.includes("剪藏"), "面板不应再出现网页剪藏");
+	assert.ok(allText.includes("网页嵌入"), "面板应提供网页嵌入入口");
 
 	const input = root.querySelector(".obhub-search-input");
-	input.value = "剪藏";
+	input.value = "嵌入";
 	input.dispatchEvent(new dom.window.Event("input"));
 	const sections = [...root.querySelectorAll(".obhub-section")];
-	assert.equal(sections[2].style.display, "none", "代码区应该被过滤隐藏");
-	assert.equal(sections[3].style.display, "none", "画布区应该被过滤隐藏");
-	const visibleCards = [...root.querySelectorAll(".obhub-card")].filter((c) => c.style.display !== "none");
-	assert.equal(visibleCards.length, 1, "应该只剩「网页剪藏」一张卡");
+	assert.notEqual(sections[0].style.display, "none", "网页嵌入区应保持显示");
+	assert.equal(sections[1].style.display, "none", "代码区应该被过滤隐藏");
+	assert.equal(sections[2].style.display, "none", "画布区应该被过滤隐藏");
 });
 
 await test("办公面板：画布转大纲笔记", async () => {
@@ -600,6 +403,703 @@ await test("办公面板：画布转大纲笔记", async () => {
 	assert.match(out, /## 连线/);
 	assert.match(out, /「第一行标题.*」→「下面这个节点」/);
 	assert.match(out, /分组：阶段一/);
+});
+
+/* ---------------------------- 1.2.x：模板库扩容与公式块 ---------------------------- */
+
+await test("公式块定位：$$ / \\[ \\] / \\begin{align}", () => {
+	const dollar = fakeEditor(["前言", "$$", "E = mc^2", "$$", "后记"], 2);
+	assert.deepEqual(codeblock.findMathRange(dollar), { start: 1, end: 3, lang: "latex" });
+
+	const bracket = fakeEditor(["\\[", "\\frac{a}{b}", "\\]"], 1);
+	assert.deepEqual(codeblock.findMathRange(bracket), { start: 0, end: 2, lang: "latex" });
+
+	const env = fakeEditor(["\\begin{aligned}", "a &= b \\\\", "\\end{aligned}"], 1);
+	assert.deepEqual(codeblock.findMathRange(env), { start: 0, end: 2, lang: "latex" });
+
+	const single = fakeEditor(["正文", "$$ E=mc^2 $$"], 1);
+	assert.deepEqual(codeblock.findMathRange(single), { start: 1, end: 1, lang: "latex" });
+
+	const outside = fakeEditor(["正文", "$$", "x", "$$", "还是正文"], 4);
+	assert.equal(codeblock.findMathRange(outside), null);
+});
+
+await test("模板库：新领域都有模板，公式/电路/网页视频可搜到", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	assert.ok(completion.TEMPLATE_COUNT >= 400, `模板太少：${completion.TEMPLATE_COUNT}`);
+	const groups = ["latex", "physics", "spice", "matlab", "verilog", "vhdl", "mermaid", "obsidian", "mongodb", "redis", "docker"];
+	for (const g of groups) {
+		assert.ok((completion.KEYWORDS[g] || []).length >= 3, `${g} 模板太少`);
+	}
+	const pluginGroups = ["dataview", "templater", "tasks", "kanban", "admonition", "excalidraw", "metabind", "buttons", "charts", "canvas"];
+	for (const g of pluginGroups) {
+		assert.ok((completion.KEYWORDS[g] || []).length >= 3, `${g} 插件模板太少`);
+	}
+	const latexLabels = completion.KEYWORDS.latex.map((x) => x.label);
+	for (const label of ["frac", "sum", "matrix", "maxwell", "schrodinger", "kvl"]) {
+		assert.ok(latexLabels.includes(label), `latex 缺 ${label}`);
+	}
+	const obsidianLabels = completion.KEYWORDS.obsidian.map((x) => x.label);
+	for (const label of ["wikilink", "embed", "iframe", "youtube", "tweet", "callout", "frontmatter", "highlight", "blockid"]) {
+		assert.ok(obsidianLabels.includes(label), `obsidian 缺 ${label}`);
+	}
+	// 旧的带内联样式的 iframe 模板已替换为 Obsidian 自带语法
+	const iframeTpl = completion.KEYWORDS.obsidian.find((x) => x.label === "iframe");
+	assert.equal(completion.fillTemplate(iframeTpl.body).text, "<iframe src=\"https://example.com\"></iframe>");
+	assert.ok(!(completion.KEYWORDS.html || []).some((x) => x.label === "bilibili"), "HTML 组不应再有旧 B 站 iframe 模板");
+	const spiceLabels = completion.KEYWORDS.spice.map((x) => x.label);
+	for (const label of ["tran", "ac", "subckt", "meas", "divider"]) {
+		assert.ok(spiceLabels.includes(label), `spice 缺 ${label}`);
+	}
+});
+
+await test("模板库：语言别名归一化（{.js} / video / C++ / Python3）", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	assert.equal(completion.normalizeLang("{.js}"), "js");
+	assert.equal(completion.normalizeLang("JavaScript"), "javascript");
+	assert.equal(completion.normalizeLang("video"), "video");
+	assert.equal(completion.normalizeLang("dataviewjs"), "dataviewjs");
+	assert.equal(completion.normalizeLang("ad-warning"), "admonition");
+	assert.equal(completion.normalizeLang("chart"), "chart");
+	assert.ok(completion.keywordsFor("templater").some((x) => x.label === "tp.date.now"));
+	assert.ok(completion.keywordsFor("ad-warning").some((x) => x.label === "note"));
+	assert.ok(completion.keywordsFor("{.js}").length > 10);
+	assert.ok(completion.keywordsFor("video").length > 5, "video 应回落到 HTML 嵌入模板");
+	assert.ok(completion.keywordsFor("ltspice").length > 5);
+	assert.ok(completion.keywordsFor("c++").length > 5);
+	assert.ok(completion.keywordsFor("python3").length > 5);
+});
+
+await test("模板库：$$ 公式块内输入的 f/ma 能拿到公式模板", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const editor = fakeEditor(["$$", "  fr", "$$"], 1);
+	const cands = completion.getCandidates({
+		editor,
+		cursor: { line: 1, ch: 4 },
+		lang: "latex",
+		snippets: [],
+		settings: { completionMinPrefix: 2, completionFromDocument: false },
+	});
+	assert.ok(cands.some((c) => c.label === "frac"), "公式块里没有 frac");
+	const body = cands.find((c) => c.label === "frac").body;
+	assert.equal(completion.fillTemplate(body).text, "\\frac{a}{b}");
+});
+
+await test("模板库：命令注册与浏览器可用", async () => {
+	const mod = await buildPlugin("code-assist-tpl", "code-assist");
+	const plugin = new mod(app, { id: "ob-code-assist" });
+	await plugin.onload();
+	const ids = plugin.commands.map((c) => c.id);
+	assert.ok(ids.includes("browse-templates"), "缺少模板库命令");
+	assert.equal(plugin.settings.completionMath, true);
+});
+
+/* ---------------------------- 1.4.0：Obsidian 语法 / 插件语法 / 网页嵌入 ---------------------------- */
+
+await test("模板库：分组按类别整理，Obsidian 语法与插件语法独立成组", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	assert.ok(completion.TEMPLATE_COUNT >= 750, `模板总数偏少：${completion.TEMPLATE_COUNT}`);
+	assert.ok(completion.OBSIDIAN_TEMPLATES.length >= 150, `Obsidian 模板偏少：${completion.OBSIDIAN_TEMPLATES.length}`);
+	const ids = completion.TEMPLATE_GROUPS.map((g) => g.id);
+	for (const id of ["obsidian", "dataview", "templater", "tasks", "kanban", "admonition", "excalidraw", "metabind", "buttons", "charts", "canvas"]) {
+		assert.ok(ids.includes(id), `缺少分组 ${id}`);
+	}
+	assert.equal(completion.TEMPLATE_GROUPS.find((g) => g.id === "obsidian").category, "Obsidian");
+	assert.equal(completion.TEMPLATE_GROUPS.find((g) => g.id === "dataview").category, "Obsidian 插件");
+	assert.equal(completion.TEMPLATE_GROUPS.find((g) => g.id === "html").category, "Web / 可视化");
+	assert.ok(completion.CATEGORY_ORDER[0] === "Obsidian");
+	assert.ok(completion.OBSIDIAN_TEMPLATES.every((it) => it.group && it.category));
+});
+
+await test("Obsidian 原生语法模板：双链 / 嵌入 / Callout / 属性 / 网页嵌入", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const list = completion.KEYWORDS.obsidian;
+	const by = (label) => list.find((x) => x.label === label);
+	for (const label of ["wikilink", "wikilinkalias", "linkheading", "linkblock", "embed", "embedhead", "embedblock", "embedimg", "embedpdf", "embedcanvas", "embedbase", "blockid", "iframesize", "youtube", "tweet", "callout", "calloutfold", "frontmatter", "highlight", "comment", "footnote", "tplvar"]) {
+		assert.ok(by(label), `obsidian 缺 ${label}`);
+	}
+	assert.equal(completion.fillTemplate(by("wikilink").body).text, "[[笔记名]]");
+	assert.equal(completion.fillTemplate(by("embed").body).text, "![[笔记名]]");
+	assert.equal(completion.fillTemplate(by("embedpdf").body).text, "![[文档.pdf#page=1]]");
+	assert.equal(completion.fillTemplate(by("youtube").body).text, "![](https://www.youtube.com/watch?v=VIDEO_ID)");
+	assert.equal(completion.fillTemplate(by("tweet").body).text, "![](https://x.com/user/status/STATUS_ID)");
+	assert.equal(completion.fillTemplate(by("blockid").body).text, " ^blockid");
+});
+
+await test("Obsidian 插件语法模板：Dataview / Templater / Tasks / Charts / Meta Bind 等", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const has = (lang, label) => (completion.KEYWORDS[lang] || []).some((x) => x.label === label);
+	assert.ok(has("dataview", "table") && has("dataview", "dataviewjs") && has("dataview", "inline"));
+	assert.ok(has("templater", "tp.date.now") && has("templater", "tp.file.title") && has("templater", "tp.system.prompt"));
+	assert.ok(has("tasks", "due") && has("tasks", "query") && has("tasks", "recur"));
+	assert.ok(has("kanban", "board") && has("kanban", "column"));
+	assert.ok(has("admonition", "note") && has("admonition", "collapse"));
+	assert.ok(has("excalidraw", "embed") && has("excalidraw", "embed-group"));
+	assert.ok(has("metabind", "input-text") && has("metabind", "button-block") && has("metabind", "view"));
+	assert.ok(has("buttons", "template") && has("buttons", "command"));
+	assert.ok(has("charts", "bar") && has("charts", "line") && has("charts", "pie"));
+	assert.ok(has("canvas", "canvas") && has("canvas", "edge"));
+	const dv = completion.KEYWORDS.dataview.find((x) => x.label === "table");
+	const filled = completion.fillTemplate(dv.body).text;
+	assert.match(filled, /^TABLE /);
+	assert.match(filled, /FROM "文件夹"/);
+});
+
+await test("正文触发识别：> [! Callout、<% Templater、@@ Obsidian 语法", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const t1 = completion.findNoteTrigger("> [!wa");
+	assert.deepEqual(t1, { startCh: 4, query: "wa", mode: "callout" });
+	const t2 = completion.findNoteTrigger("  > [!note] 标题");
+	assert.equal(t2, null, "已经写完 ] 后不应再触发");
+	const t3 = completion.findNoteTrigger("<% tp.da");
+	assert.equal(t3.mode, "template");
+	assert.equal(t3.lang, "templater");
+	assert.equal(t3.query, "tp.da");
+	assert.equal(t3.startCh, 0);
+	assert.equal(completion.findNoteTrigger("<% tp.date.now() %> 正文"), null, "闭合后不应触发");
+	const t4 = completion.findNoteTrigger("今天写点 @@嵌入");
+	assert.equal(t4.mode, "obsidian");
+	assert.equal(t4.query, "嵌入");
+	assert.equal(t4.startCh, "今天写点 ".length);
+
+	const callouts = completion.getCalloutCandidates("wa");
+	assert.ok(callouts.some((c) => c.label === "warning"));
+	assert.ok(completion.getCalloutCandidates("").length >= 10, "空查询应列出全部 Callout 类型");
+	const obs = completion.getObsidianCandidates({ query: "嵌入" });
+	assert.ok(obs.some((c) => c.label === "embed"));
+	assert.ok(obs.some((c) => c.label === "iframe"));
+	assert.ok(obs.some((c) => c.kind === "Obsidian"));
+	const dv = completion.getObsidianCandidates({ query: "dataview" });
+	assert.ok(dv.some((c) => c.label === "table"));
+});
+
+await test("代码助手插件：正文里 > [! / <% / @@ 能弹出候选", async () => {
+	const plugin = new (await buildPlugin("code-assist-note", "code-assist"))(app, { id: "ob-code-assist" });
+	await plugin.onload();
+	const comp = plugin.suggests.find((s) => s.constructor.name === "CodeCompletionSuggest");
+
+	const mk = (line, ch) => ({
+		lines: [line],
+		getLine(i) { return this.lines[i]; },
+		getCursor() { return { line: 0, ch }; },
+		lineCount() { return 1; },
+	});
+
+	// > [!wa
+	const e1 = mk("> [!wa", 6);
+	const c1 = comp.onTrigger({ line: 0, ch: 6 }, e1, null);
+	assert.ok(c1 && c1.mode === "callout", "Callout 未触发");
+	assert.equal(c1.start.ch, 4);
+	const s1 = comp.getSuggestions(Object.assign({ editor: e1 }, c1));
+	assert.ok(s1.some((c) => c.label === "warning"));
+
+	// <% tp.da
+	const e2 = mk("<% tp.da", 8);
+	const c2 = comp.onTrigger({ line: 0, ch: 8 }, e2, null);
+	assert.ok(c2 && c2.mode === "template" && c2.lang === "templater");
+	const s2 = comp.getSuggestions(Object.assign({ editor: e2 }, c2));
+	assert.ok(s2.some((c) => c.label === "tp.date.now"), "Templater 候选没出来");
+
+	// 正文 @@ 嵌入
+	const line3 = "写笔记 @@嵌入";
+	const e3 = mk(line3, line3.length);
+	const c3 = comp.onTrigger({ line: 0, ch: line3.length }, e3, null);
+	assert.ok(c3 && c3.mode === "obsidian", "@@ 未触发");
+	const s3 = comp.getSuggestions(Object.assign({ editor: e3 }, c3));
+	assert.ok(s3.some((c) => c.label === "embed"));
+	assert.ok(s3.some((c) => c.label === "iframe"));
+
+	// 关闭正文补全后不再触发
+	plugin.settings.completionObsidian = false;
+	assert.equal(comp.onTrigger({ line: 0, ch: line3.length }, e3, null), null);
+	plugin.settings.completionObsidian = true;
+
+	// 普通正文不打扰
+	const e4 = mk("普通正文 fo", 7);
+	assert.equal(comp.onTrigger({ line: 0, ch: 7 }, e4, null), null);
+});
+
+await test("网页嵌入语法：普通网页 / YouTube / B 站 / 推文", async () => {
+	const webembed = await import("../plugins/code-assist/src/webembed.js");
+	assert.equal(webembed.extractUrl("看这个 https://example.com/a?x=1。"), "https://example.com/a?x=1");
+	assert.equal(webembed.extractUrl("example.com/page"), "https://example.com/page");
+	assert.equal(webembed.extractUrl("不是网址"), "");
+
+	assert.equal(webembed.buildWebEmbed("https://example.com/p").syntax, '<iframe src="https://example.com/p"></iframe>');
+	const yt = webembed.buildWebEmbed("https://youtu.be/dQw4w9WgXcQ");
+	assert.equal(yt.kind, "youtube");
+	assert.equal(yt.syntax, "![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)");
+	const yt2 = webembed.buildWebEmbed("https://www.youtube.com/shorts/abc123XYZ");
+	assert.equal(yt2.kind, "youtube");
+	const bb = webembed.buildWebEmbed("https://www.bilibili.com/video/BV1xx411c7mD?p=2");
+	assert.equal(bb.kind, "bilibili");
+	assert.equal(bb.syntax, '<iframe src="https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=2" width="100%" height="480"></iframe>');
+	const tw = webembed.buildWebEmbed("https://x.com/user/status/12345");
+	assert.equal(tw.kind, "tweet");
+	assert.equal(tw.syntax, "![](https://x.com/user/status/12345)");
+	assert.equal(webembed.buildWebEmbed("not a url"), null);
+});
+
+await test("代码助手插件：embed-web 插入当前笔记 / 无笔记时新建", async () => {
+	const app6 = mock.__createApp();
+	const plugin = new (await buildPlugin("code-assist-embed", "code-assist"))(app6, { id: "ob-code-assist" });
+	await plugin.onload();
+	plugin.settings.webEmbedDir = "网页嵌入";
+
+	const editor = {
+		text: "",
+		getCursor() { return { line: 0, ch: 0 }; },
+		getLine() { return ""; },
+		getSelection() { return ""; },
+		replaceRange(t) { this.text = t; },
+		replaceSelection(t) { this.text = t; },
+	};
+	app6.workspace.activeEditor = { editor };
+	const res = await plugin.insertWebEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+	assert.equal(res.kind, "youtube");
+	assert.equal(editor.text.trim(), "![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)");
+
+	editor.text = "";
+	await plugin.insertWebEmbed("https://example.com/doc");
+	assert.equal(editor.text.trim(), '<iframe src="https://example.com/doc"></iframe>');
+
+	// 没有活动笔记 → 在「网页嵌入」目录新建
+	delete app6.workspace.activeEditor;
+	await plugin.insertWebEmbed("https://example.com/new");
+	const created = [...app6.vault.__files.keys()].filter((k) => k.startsWith("网页嵌入/"));
+	assert.equal(created.length, 1, "应新建一篇网页嵌入笔记");
+	assert.match(app6.vault.__files.get(created[0]), /<iframe src="https:\/\/example\.com\/new"><\/iframe>/);
+	assert.equal(plugin.settings.completionObsidian, true);
+});
+
+/* ---------------------------- 1.5.0：/ 呼出代码块 ---------------------------- */
+
+await test("1.5.0 斜杠代码块：识别 / 触发、按语言与关键词筛选", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	assert.deepEqual(completion.findSlashTrigger("/"), { startCh: 0, query: "" });
+	const mid = "先写一行 /python";
+	assert.deepEqual(completion.findSlashTrigger(mid), { startCh: mid.indexOf("/"), query: "python" });
+	assert.equal(completion.findSlashTrigger("https://example.com/a"), null, "网址里的 / 不应触发");
+	assert.equal(completion.findSlashTrigger("src/main.js"), null, "路径里的 / 不应触发");
+	assert.equal(completion.findSlashTrigger("/usr/bin"), null, "第二个 / 后应关闭触发");
+	assert.equal(completion.findSlashTrigger("普通正文"), null);
+
+	const empty = completion.getSlashCandidates("");
+	assert.ok(empty.length >= 30, `空查询应列出各语言代码块：${empty.length}`);
+	const pyEmpty = empty.find((c) => c.label.includes("python"));
+	assert.ok(pyEmpty && pyEmpty.body === "```python\n$0\n```\n", "缺少 python 空白代码块");
+	assert.ok(empty.some((c) => c.label.includes("c")), "缺少 C 代码块");
+	assert.ok(empty.some((c) => c.label.includes("text")), "缺少纯文本代码块");
+
+	const py = completion.getSlashCandidates("python");
+	assert.ok(py.length > 5, "python 候选太少");
+	assert.ok(py[0].label.includes("python"), "命中语言时第一项应是该语言的空白代码块");
+	const pyFor = py.find((c) => c.label === "for");
+	assert.ok(pyFor, "python 候选里没有 for");
+	assert.ok(pyFor.body.startsWith("```python\nfor "), "for 应包在 python 围栏里");
+	assert.equal(completion.fillTemplate(pyFor.body).text.startsWith("```python\nfor item in items:\n"), true);
+
+	const zh = completion.getSlashCandidates("排序");
+	assert.ok(zh.length >= 1, "中文关键词搜不到代码块");
+	assert.ok(zh.every((c) => c.body.startsWith("```")), "候选应该都是带围栏的代码块");
+	const jsFor = completion.getSlashCandidates("js");
+	assert.ok(jsFor.some((c) => c.label === "for"), "js 候选里没有 for");
+	assert.equal(completion.getSlashCandidates("zzz不存在的语言").length, 0);
+});
+
+await test("1.5.0 代码助手：仅 .md 正文的 / 触发，插入带围栏代码块", async () => {
+	const appX = mock.__createApp();
+	const plugin = new (await buildPlugin("code-assist-slash", "code-assist"))(appX, { id: "ob-code-assist" });
+	await plugin.onload();
+	const comp = plugin.suggests.find((s) => s.constructor.name === "CodeCompletionSuggest");
+	const mk = (line, ch) => ({
+		lines: [line],
+		getLine(i) {
+			return this.lines[i];
+		},
+		getCursor() {
+			return { line: 0, ch };
+		},
+		lineCount() {
+			return 1;
+		},
+	});
+
+	// 非 .md 文件不触发
+	appX.workspace.__activeFile = new mock.TFile("画布/白板.canvas");
+	assert.equal(comp.onTrigger({ line: 0, ch: 1 }, mk("/", 1), null), null, "canvas 里不应触发 /");
+
+	// .md 文件里 / 触发
+	appX.workspace.__activeFile = new mock.TFile("笔记/测试.md");
+	const e1 = mk("/python", 7);
+	const c1 = comp.onTrigger({ line: 0, ch: 7 }, e1, null);
+	assert.ok(c1 && c1.mode === "slash", "/ 未触发");
+	assert.equal(c1.start.ch, 0);
+	assert.equal(c1.query, "python");
+	const s1 = comp.getSuggestions(Object.assign({ editor: e1 }, c1));
+	assert.ok(s1.some((c) => c.label === "for"), "斜杠候选里没有 python for");
+
+	// 行中 / 也能用
+	const line2 = "记录 /排序";
+	const e2 = mk(line2, line2.length);
+	const c2 = comp.onTrigger({ line: 0, ch: line2.length }, e2, null);
+	assert.ok(c2 && c2.mode === "slash");
+	assert.equal(c2.start.ch, line2.indexOf("/"));
+	assert.equal(c2.query, "排序");
+
+	// 普通路径不打扰
+	const e3 = mk("https://example.com", 19);
+	assert.equal(comp.onTrigger({ line: 0, ch: 19 }, e3, null), null);
+
+	// 关闭开关后不再触发
+	plugin.settings.completionSlash = false;
+	assert.equal(comp.onTrigger({ line: 0, ch: 7 }, e1, null), null);
+	plugin.settings.completionSlash = true;
+
+	// 选中后插入：替换 /python 为带围栏的 python 代码块
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const cand = s1.find((c) => c.label === "for");
+	const plan = completion.planInsert(e1, c1.start, cand);
+	assert.ok(plan.text.startsWith("```python\nfor item in items:\n"), "插入内容应是 python 围栏代码块");
+	assert.ok(plan.text.endsWith("\n```\n"), "代码块应正确闭合");
+	assert.equal(plan.text.includes("/python"), false, "触发用的 /python 应被替换掉");
+});
+
+/* ---------------------------- 1.6.0：插件代码块 + 外部模板包 ---------------------------- */
+
+const SAMPLE_PACK = {
+	schema: "ob-code-assist-pack@1",
+	id: "my-plugin",
+	name: "My Plugin 语法包",
+	version: "1.0.0",
+	minAppVersion: "1.4.0",
+	groups: [
+		{
+			id: "mywidget",
+			name: "My Plugin 代码块",
+			category: "Obsidian 插件",
+			type: "codeblock",
+			fence: "mywidget",
+			aliases: ["my-widget", "mw"],
+			items: [
+				{
+					label: "card",
+					detail: "卡片代码块",
+					body: "title: ${1:卡片标题}\nitems:\n  - ${2:第一项}\n  - $0",
+				},
+				{
+					label: "table",
+					detail: "两列表格",
+					body: "| ${1:列 A} | ${2:列 B} |\n| --- | --- |\n| $0 |  |",
+				},
+			],
+		},
+		{
+			id: "myplugin-inline",
+			name: "My Plugin 行内语法",
+			category: "Obsidian 插件",
+			type: "markdown",
+			aliases: ["myplugin", "mp"],
+			items: [
+				{
+					label: "myblock",
+					detail: "行内提示块",
+					body: "> [!myblock] ${1:标题}\n> $0",
+				},
+			],
+		},
+	],
+};
+
+await test("1.6.0 内置插件代码块：/dataview、/dataviewjs、/tasks、/admonition、/chart", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+
+	const dv = completion.getSlashCandidates("dataview");
+	assert.equal(dv[0].label, "空代码块 · dataview", "/dataview 第一项应是 dataview 空代码块");
+	assert.ok(dv.some((c) => c.label === "空代码块 · dataviewjs"), "应同时列出 dataviewjs 空代码块");
+	const dvFor = completion.getSlashCandidates("数据表"); // 通过说明匹配
+	assert.ok(Array.isArray(dvFor));
+	const dvTable = completion.getSlashCandidates("table").find((c) => c.body.startsWith("```dataview\nTABLE "));
+	assert.ok(dvTable, "/table 应能找到 dataview 表格代码块");
+
+	const dvjs = completion.getSlashCandidates("dataviewjs");
+	assert.equal(dvjs[0].label, "空代码块 · dataviewjs");
+	const dvjsTable = dvjs.find((c) => c.label === "table");
+	assert.ok(dvjsTable && dvjsTable.body.startsWith("```dataviewjs\ndv.table("), "dataviewjs 表格应包在 dataviewjs 围栏里");
+
+	const tasks = completion.getSlashCandidates("tasks");
+	assert.equal(tasks[0].label, "空代码块 · tasks");
+	const tasksDone = tasks.find((c) => c.label === "done");
+	assert.ok(tasksDone && tasksDone.body.startsWith("```tasks\ndone\n"), "tasks 查询应包在 tasks 围栏里");
+
+	const admon = completion.getSlashCandidates("admonition");
+	assert.equal(admon[0].label, "空代码块 · ad-note");
+	const admonNote = admon.find((c) => c.label === "note");
+	assert.ok(admonNote && admonNote.body.startsWith("```ad-note\ntitle: "), "admonition 应包在 ad-note 围栏里");
+
+	const charts = completion.getSlashCandidates("chart");
+	assert.equal(charts[0].label, "空代码块 · chart");
+	const bar = charts.find((c) => c.label === "bar");
+	assert.ok(bar && bar.body.startsWith("```chart\ntype: bar\n"), "charts 应包在 chart 围栏里");
+
+	// @@ 搜到 codeblock 分组时，插入的正文必须自带围栏
+	const noteTask = completion.getObsidianCandidates({ query: "not-done" }).find((c) => c.label === "not-done");
+	assert.ok(noteTask && noteTask.body.startsWith("```tasks\nnot done\n"), "@@ 插入插件代码块应带围栏");
+	assert.equal(completion.fillTemplate(noteTask.body).text.startsWith("```tasks\nnot done\n"), true);
+});
+
+await test("1.6.0 模板包校验：schema / id / fence / items / category / 长度限制", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const ok = completion.validateTemplatePack(SAMPLE_PACK);
+	assert.equal(ok.ok, true, JSON.stringify(ok.errors));
+	assert.equal(ok.pack.schema, "ob-code-assist-pack@1");
+	assert.equal(ok.pack.groups.length, 2);
+
+	// 仓库里的示例模板包必须始终通过校验
+	const examplePack = JSON.parse(await readFile(path.join(ROOT, "examples/plugin-pack.example.json"), "utf8"));
+	const exampleRes = completion.validateTemplatePack(examplePack);
+	assert.equal(exampleRes.ok, true, `示例模板包校验失败：${exampleRes.errors.join("；")}`);
+	assert.equal(examplePack.id, "my-plugin");
+
+	assert.equal(completion.validateTemplatePack(null).ok, false);
+	assert.equal(completion.validateTemplatePack([]).ok, false);
+	assert.equal(completion.validateTemplatePack(Object.assign({}, SAMPLE_PACK, { schema: "other@1" })).ok, false);
+	assert.equal(completion.validateTemplatePack(Object.assign({}, SAMPLE_PACK, { id: "My Plug!" })).ok, false);
+	assert.equal(completion.validateTemplatePack(Object.assign({}, SAMPLE_PACK, { groups: [] })).ok, false);
+
+	const noFence = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	noFence.groups[0].fence = "";
+	assert.equal(completion.validateTemplatePack(noFence).ok, false, "codeblock 分组必须有 fence");
+
+	const badFence = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	badFence.groups[0].fence = "bad fence!";
+	assert.equal(completion.validateTemplatePack(badFence).ok, false, "fence 含空格/符号应拒绝");
+
+	const dupGroup = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	dupGroup.groups.push(JSON.parse(JSON.stringify(dupGroup.groups[0])));
+	assert.equal(completion.validateTemplatePack(dupGroup).ok, false, "组 id 重复应拒绝");
+
+	const badCat = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	badCat.groups[0].category = "未知分类";
+	assert.equal(completion.validateTemplatePack(badCat).ok, false, "未知分类应拒绝");
+
+	const emptyItem = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	emptyItem.groups[0].items[0].label = "";
+	assert.equal(completion.validateTemplatePack(emptyItem).ok, false, "空 label 应拒绝");
+
+	const longBody = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	longBody.groups[0].items[0].body = "x".repeat(20001);
+	assert.equal(completion.validateTemplatePack(longBody).ok, false, "body 超过 20000 字符应拒绝");
+
+	const tooMany = JSON.parse(JSON.stringify(SAMPLE_PACK));
+	tooMany.groups[0].items = Array.from({ length: 201 }, (_, i) => ({ label: "x" + i, body: "x" }));
+	assert.equal(completion.validateTemplatePack(tooMany).ok, false, "模板超过 200 个应拒绝");
+});
+
+await test("1.6.0 模板包注册：/、@@、代码围栏内补全、模板浏览器都能命中", async () => {
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	const baseCount = completion.TEMPLATE_COUNT;
+	const baseGroups = completion.TEMPLATE_GROUPS.length;
+	const baseObsidian = completion.OBSIDIAN_TEMPLATES.length;
+	try {
+		const reg = completion.registerTemplatePack(SAMPLE_PACK);
+		assert.equal(reg.ok, true, JSON.stringify(reg.errors));
+		assert.equal(completion.TEMPLATE_COUNT, baseCount + 3, "模板总数应 +3");
+		assert.equal(completion.TEMPLATE_GROUPS.length, baseGroups + 2, "分组数应 +2");
+		assert.equal(completion.OBSIDIAN_TEMPLATES.length, baseObsidian + 3, "两个组都是 Obsidian 插件，应进入 @@ 数据源");
+
+		// / 列表：空查询、语言、别名、中文说明都能筛到
+		const empty = completion.getSlashCandidates("");
+		assert.ok(empty.some((c) => c.label === "空代码块 · mywidget"), "/ 空列表应有 mywidget");
+		const byLang = completion.getSlashCandidates("mywidget");
+		assert.equal(byLang[0].label, "空代码块 · mywidget");
+		assert.ok(byLang.some((c) => c.label === "card"), "/mywidget 应列出 card 模板");
+		assert.ok(completion.getSlashCandidates("my-widget").some((c) => c.label === "空代码块 · mywidget"), "别名应命中");
+		assert.ok(completion.getSlashCandidates("卡片").some((c) => c.label === "card"), "中文说明应能筛到");
+		const card = byLang.find((c) => c.label === "card");
+		assert.equal(card.body, "```mywidget\ntitle: ${1:卡片标题}\nitems:\n  - ${2:第一项}\n  - $0\n```\n");
+		assert.equal(completion.fillTemplate(card.body).text, "```mywidget\ntitle: 卡片标题\nitems:\n  - 第一项\n  - \n```\n");
+
+		// 代码围栏内补全：fence / aliases 写进了 KEYWORDS，返回不带围栏的正文
+		assert.equal(completion.normalizeLang("mywidget"), "mywidget");
+		assert.ok((completion.KEYWORDS.mywidget || []).some((it) => it.label === "card"));
+		assert.ok(completion.keywordsFor("mw").some((it) => it.label === "table"));
+		const editor = fakeEditor(["```mywidget", "  ca", "```"], 1);
+		const cands = completion.getCandidates({
+			editor,
+			cursor: { line: 1, ch: 4 },
+			lang: "mywidget",
+			snippets: [],
+			settings: { completionMinPrefix: 2, completionFromDocument: false },
+		});
+		const ca = cands.find((c) => c.label === "card");
+		assert.ok(ca, "代码围栏内输入 ca 应补全 card");
+		assert.equal(ca.body.includes("```"), false, "围栏内补全不应嵌套围栏");
+
+		// @@ 正文：代码块组插入带围栏的 noteBody，markdown 组插入正文
+		const obsCard = completion.getObsidianCandidates({ query: "mywidget" }).find((c) => c.label === "card");
+		assert.ok(obsCard && obsCard.body.startsWith("```mywidget\n"), "@@ 命中代码块组时应带围栏");
+		assert.equal(obsCard.kind, "插件");
+		const obsInline = completion.getObsidianCandidates({ query: "myblock" }).find((c) => c.label === "myblock");
+		assert.ok(obsInline && obsInline.body.startsWith("> [!myblock] "), "@@ 应能搜到 markdown 组");
+		assert.ok(obsInline.detail.includes("My Plugin 行内语法"));
+		assert.ok(completion.getObsidianCandidates({ query: "mp" }).some((c) => c.label === "myblock"), "组别名应可搜");
+
+		// 模板浏览器数据源 ALL_TEMPLATES 包含新条目，且带 group/category
+		const allCard = completion.ALL_TEMPLATES.find((it) => it.groupId === "mywidget" && it.label === "card");
+		assert.ok(allCard && allCard.category === "Obsidian 插件" && allCard.noteBody);
+		assert.equal(completion.templateMatchesQuery(allCard, "mywidget"), true, "模板浏览器应能按围栏 / 分组别名 mywidget 搜到");
+		assert.equal(completion.templateMatchesQuery(allCard, "mw"), true, "模板浏览器应能按别名 mw 搜到");
+		assert.equal(completion.templateMatchesQuery(allCard, "my-plugin"), true, "模板浏览器应能按模板包 id 搜到");
+		assert.equal(completion.templateMatchesQuery(allCard, "卡片"), true, "模板浏览器应能按中文说明搜到");
+		assert.equal(completion.templateMatchesQuery(allCard, "no-such-xyz"), false);
+
+		// 重复 pack id / 分组 id 冲突应拒绝
+		const dupPack = completion.registerTemplatePack(SAMPLE_PACK);
+		assert.equal(dupPack.ok, false);
+		assert.ok(dupPack.errors.join(" ").includes("my-plugin"));
+		const conflict = JSON.parse(JSON.stringify(SAMPLE_PACK));
+		conflict.id = "my-plugin-2";
+		const conflictRes = completion.registerTemplatePack(conflict);
+		assert.equal(conflictRes.ok, false);
+		assert.ok(conflictRes.errors.join(" ").includes("mywidget"));
+		assert.equal(completion.TEMPLATE_COUNT, baseCount + 3, "失败的注册不应改变模板数量");
+	} finally {
+		completion.clearCustomGroups();
+	}
+	assert.equal(completion.TEMPLATE_COUNT, baseCount, "清理后应恢复模板总数");
+	assert.equal(completion.TEMPLATE_GROUPS.length, baseGroups, "清理后应恢复分组数");
+	assert.equal(completion.OBSIDIAN_TEMPLATES.length, baseObsidian, "清理后应恢复 Obsidian 模板数");
+	assert.equal(completion.getSlashCandidates("mywidget").length, 0, "清理后 /mywidget 不应再出现");
+	assert.equal(completion.KEYWORDS.mywidget, undefined, "清理后自定义别名应移除");
+});
+
+await test("1.6.0 代码助手插件：模板包导入 / 停用 / 启用 / 删除 / 重载持久化", async () => {
+	const appP = mock.__createApp();
+	const mod = await buildPlugin("code-assist-packs", "code-assist");
+	const plugin = new mod(appP, { id: "ob-code-assist" });
+	plugin.__data = { templatePacks: [] };
+	const slashLabels = (p, q) => {
+		const comp = p.suggests.find((s) => s.constructor.name === "CodeCompletionSuggest");
+		return comp.getSuggestions({ mode: "slash", query: q });
+	};
+	try {
+		await plugin.onload();
+		assert.equal(slashLabels(plugin, "mywidget").length, 0);
+
+		const res = await plugin.importTemplatePack(SAMPLE_PACK);
+		assert.equal(res.ok, true, JSON.stringify(res.errors));
+		assert.equal(plugin.settings.templatePacks.length, 1);
+		assert.equal(plugin.settings.templatePacks[0].enabled, true);
+		assert.equal(plugin.__data.templatePacks.length, 1, "导入后应保存到 data.json（saveData）");
+		assert.ok(slashLabels(plugin, "mywidget").some((c) => c.label === "card"), "导入后 /mywidget 应能命中 card");
+
+		const comp = plugin.suggests.find((s) => s.constructor.name === "CodeCompletionSuggest");
+		const obs = comp.getSuggestions({ mode: "obsidian", query: "myblock" });
+		assert.ok(obs.some((c) => c.label === "myblock" && c.body.startsWith("> [!myblock]")), "导入后 @@ 应能命中 markdown 语法");
+
+		const dup = await plugin.importTemplatePack(SAMPLE_PACK);
+		assert.equal(dup.ok, false, "同 id 模板包重复导入应失败");
+		assert.equal(plugin.settings.templatePacks.length, 1);
+
+		const invalid = await plugin.importTemplatePack({ schema: "bad" });
+		assert.equal(invalid.ok, false);
+		assert.equal(plugin.settings.templatePacks.length, 1);
+
+		await plugin.setTemplatePackEnabled("my-plugin", false);
+		assert.equal(plugin.settings.templatePacks[0].enabled, false);
+		assert.equal(slashLabels(plugin, "mywidget").length, 0, "停用后 /mywidget 应消失");
+
+		await plugin.setTemplatePackEnabled("my-plugin", true);
+		assert.ok(slashLabels(plugin, "mywidget").some((c) => c.label === "card"), "重新启用后 /mywidget 应恢复");
+
+		// 模拟重载：新插件实例读取上次保存的 data
+		const saved = JSON.parse(JSON.stringify(plugin.__data));
+		const plugin2 = new mod(appP, { id: "ob-code-assist" });
+		plugin2.__data = saved;
+		await plugin2.onload();
+		assert.ok(slashLabels(plugin2, "mywidget").some((c) => c.label === "card"), "重载后应从设置恢复模板包");
+
+		await plugin2.removeTemplatePack("my-plugin");
+		assert.equal(plugin2.settings.templatePacks.length, 0);
+		assert.equal(slashLabels(plugin2, "mywidget").length, 0, "删除后 /mywidget 应消失");
+
+		// 冲突分组导入应回滚，不破坏已有模板包
+		const ok3 = await plugin2.importTemplatePack(SAMPLE_PACK);
+		assert.equal(ok3.ok, true);
+		const conflict = JSON.parse(JSON.stringify(SAMPLE_PACK));
+		conflict.id = "my-plugin-2";
+		const bad = await plugin2.importTemplatePack(conflict);
+		assert.equal(bad.ok, false);
+		assert.equal(plugin2.settings.templatePacks.length, 1);
+		assert.ok(slashLabels(plugin2, "mywidget").some((c) => c.label === "card"), "冲突回滚后原模板包仍可用");
+	} finally {
+		const completion = await import("../plugins/code-assist/src/completion.js");
+		completion.clearCustomGroups();
+	}
+});
+
+await test("1.6.0 真实 EditorSuggest：context 只保留 start/end/query 时 / @@ Callout Templater 仍生效", async () => {
+	const appR = mock.__createApp();
+	const plugin = new (await buildPlugin("code-assist-realctx", "code-assist"))(appR, { id: "ob-code-assist" });
+	appR.workspace.__activeFile = new mock.TFile("笔记/真实上下文测试.md");
+	await plugin.onload();
+	const comp = plugin.suggests.find((s) => s.constructor.name === "CodeCompletionSuggest");
+	const snippetSuggest = plugin.suggests.find((s) => s.constructor.name === "SnippetSuggest");
+	const mk = (line, ch) => ({
+		lines: [line],
+		getLine(i) { return this.lines[i]; },
+		getCursor() { return { line: 0, ch }; },
+		lineCount() { return 1; },
+	});
+	// 模拟 Obsidian 真实行为：自定义 mode/lang/inCode 字段不会传进 context
+	const stripped = (c, editor) => ({ editor, start: c.start, end: c.end, query: c.query });
+
+	// /dataview
+	const e1 = mk("/dataview", 9);
+	const c1 = comp.onTrigger({ line: 0, ch: 9 }, e1, null);
+	assert.ok(c1 && c1.mode === "slash");
+	const s1 = comp.getSuggestions(stripped(c1, e1));
+	assert.ok(s1.some((c) => c.label === "空代码块 · dataview"), "真实上下文中 / 应进入斜杠代码块列表，而不是片段库");
+	assert.ok(s1.some((c) => c.label === "空代码块 · dataviewjs"), "/dataview 应列出 dataviewjs 空代码块");
+
+	// /mywidget（导入模板包后）
+	plugin.__data = { templatePacks: [] };
+	await plugin.importTemplatePack(SAMPLE_PACK);
+	const e2 = mk("/mywidget", 9);
+	const c2 = comp.onTrigger({ line: 0, ch: 9 }, e2, null);
+	const s2 = comp.getSuggestions(stripped(c2, e2));
+	assert.ok(s2.some((c) => c.label === "card"), "真实上下文中 /mywidget 应命中模板包 card");
+
+	// Callout / Templater / @@
+	const e3 = mk("> [!wa", 6);
+	const s3 = comp.getSuggestions(stripped(comp.onTrigger({ line: 0, ch: 6 }, e3, null), e3));
+	assert.ok(s3.some((c) => c.label === "warning"), "真实上下文中 Callout 应弹出 warning");
+	const e4 = mk("<% tp.da", 8);
+	const s4 = comp.getSuggestions(stripped(comp.onTrigger({ line: 0, ch: 8 }, e4, null), e4));
+	assert.ok(s4.some((c) => c.label === "tp.date.now"), "真实上下文中 Templater 应弹出 tp.date.now");
+	const line5 = "写笔记 @@嵌入";
+	const e5 = mk(line5, line5.length);
+	const s5 = comp.getSuggestions(stripped(comp.onTrigger({ line: 0, ch: line5.length }, e5, null), e5));
+	assert.ok(s5.some((c) => c.label === "embed"), "真实上下文中 @@ 应弹出 embed");
+
+	// 片段补全在代码块内：inCode 字段被剥离后也不能再包一层围栏
+	const lines = ["```js", ";;x", "```"];
+	let replaced = null;
+	const ed = {
+		lines,
+		getLine(i) { return lines[i]; },
+		getCursor() { return { line: 1, ch: 3 }; },
+		lineCount() { return lines.length; },
+		replaceRange(text) { replaced = text; },
+	};
+	const sc = snippetSuggest.onTrigger({ line: 1, ch: 3 }, ed, null);
+	snippetSuggest.context = stripped(sc, ed);
+	snippetSuggest.selectSuggestion({ name: "x", lang: "js", code: "const a = 1;\n" });
+	assert.equal(replaced, "const a = 1;", "代码块内片段不应再被围栏包住");
+
+	const completion = await import("../plugins/code-assist/src/completion.js");
+	completion.clearCustomGroups();
 });
 
 /* ---------------------------- 汇总 ---------------------------- */

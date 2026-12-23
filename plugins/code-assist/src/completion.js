@@ -2,153 +2,275 @@
  * 代码补全引擎
  * ------------------------------------------------------------------
  * 三个来源：
- *   1. 语言关键字模板（for / def / SELECT …，带占位符，补完直接改参数）
+ *   1. 语言模板（for / def / SELECT / \frac / .tran …，按语言或领域分组）
  *   2. 片段库（设置页里维护的代码片段，补全时只插入正文，不带围栏）
  *   3. 本文档里已经出现过的标识符（按出现频率排序）
  * 全部是纯函数，方便单测。
+ * 模板数据在 templates*.js 里，这里只管匹配与插入。
  */
 
-const t = (label, detail, body) => ({ label, detail, body });
+import {
+	KEYWORDS,
+	keywordsFor,
+	normalizeLang,
+	SUPPORTED_LANGS,
+	TEMPLATE_GROUPS,
+	ALL_TEMPLATES,
+	OBSIDIAN_TEMPLATES,
+	CALLOUT_TYPES,
+	CATEGORY_ORDER,
+	TEMPLATE_COUNT,
+	PACK_SCHEMA,
+	PACK_LIMITS,
+	validateTemplatePack,
+	registerTemplatePack,
+	registerTemplatePacks,
+	clearCustomGroups,
+} from "./templates.js";
 
-const JS = [
-	t("for", "for 循环", "for (let ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t$0\n}"),
-	t("forof", "for…of 遍历", "for (const ${1:item} of ${2:items}) {\n\t$0\n}"),
-	t("fun", "函数声明", "function ${1:name}(${2}) {\n\t$0\n}"),
-	t("arrow", "箭头函数", "const ${1:name} = (${2}) => {\n\t$0\n};"),
-	t("async", "async 函数", "async function ${1:name}(${2}) {\n\t$0\n}"),
-	t("await", "await", "await ${1:task}"),
-	t("if", "if 判断", "if (${1:condition}) {\n\t$0\n}"),
-	t("ife", "if / else", "if (${1:condition}) {\n\t$0\n} else {\n\t\n}"),
-	t("try", "try / catch", "try {\n\t$0\n} catch (err) {\n\tconsole.error(err);\n}"),
-	t("promise", "Promise 包装", "new Promise((resolve, reject) => {\n\t$0\n})"),
-	t("map", "数组 map", ".map((${1:item}) => ${2:item})"),
-	t("filter", "数组 filter", ".filter((${1:item}) => ${2:item})"),
-	t("reduce", "数组 reduce", ".reduce((acc, cur) => acc + cur, ${1:0})"),
-	t("console", "console.log", "console.log(${1});"),
-	t("class", "类定义", "class ${1:Name} {\n\tconstructor(${2}) {\n\t\t$0\n\t}\n}"),
-	t("import", "import 语句", 'import ${1:name} from "${2:module}";'),
-	t("export", "export default", "export default ${1};"),
-	t("timeout", "setTimeout", "setTimeout(() => {\n\t$0\n}, ${1:1000});"),
-	t("q", "querySelector", 'document.querySelector("${1:selector}")'),
-	t("local", "localStorage 读写", 'localStorage.setItem("${1:key}", ${2:value});\nlocalStorage.getItem("${1:key}");'),
-];
-
-const PY = [
-	t("def", "函数定义", "def ${1:name}(${2}):\n    $0"),
-	t("class", "类定义", "class ${1:Name}:\n    def __init__(self, ${2}):\n        $0"),
-	t("for", "for 循环", "for ${1:item} in ${2:items}:\n    $0"),
-	t("while", "while 循环", "while ${1:condition}:\n    $0"),
-	t("if", "if 判断", "if ${1:condition}:\n    $0"),
-	t("ife", "if / else", "if ${1:condition}:\n    $0\nelse:\n    "),
-	t("try", "try / except", "try:\n    $0\nexcept ${1:Exception} as e:\n    print(e)"),
-	t("with", "with 上下文", "with ${1:open(path)} as ${2:f}:\n    $0"),
-	t("main", "main 入口", 'if __name__ == "__main__":\n    $0'),
-	t("print", "print", "print(${1})"),
-	t("lambda", "lambda", "lambda ${1:x}: ${2:x}"),
-	t("comp", "列表推导式", "[${1:x} for ${1:x} in ${2:items}]"),
-	t("import", "import", "import ${1:module}"),
-	t("from", "from…import", "from ${1:module} import ${2:name}"),
-	t("req", "requests 请求", 'resp = requests.get("${1:url}", timeout=${2:10})\nresp.raise_for_status()'),
-	t("argparse", "argparse 骨架", "parser = argparse.ArgumentParser()\nparser.add_argument(\"${1:--name}\", default=${2:None})\nargs = parser.parse_args()"),
-];
-
-const BASH = [
-	t("for", "for 循环", "for ${1:f} in ${2:*}; do\n  $0\ndone"),
-	t("if", "if 判断", "if [ ${1:-f} ]; then\n  $0\nfi"),
-	t("func", "函数定义", "${1:name}() {\n  $0\n}"),
-	t("while", "while 循环", "while ${1:true}; do\n  $0\ndone"),
-	t("case", "case 分支", 'case ${1:"$1"} in\n  ${2:start})\n    $0\n    ;;\n  *)\n    ;;\nesac'),
-	t("export", "export 变量", 'export ${1:VAR}="${2:value}"'),
-	t("set", "严格模式", "set -euo pipefail"),
-	t("ifile", "文件存在判断", 'if [ -f "${1:path}" ]; then\n  $0\nfi'),
-	t("read", "逐行读文件", 'while IFS= read -r line; do\n  $0\ndone < "${1:file}"'),
-	t("chmod", "chmod +x", 'chmod +x "${1:script.sh}"'),
-];
-
-const SQL = [
-	t("select", "SELECT", "SELECT ${1:*}\nFROM ${2:table}\nWHERE ${3:condition};"),
-	t("insert", "INSERT", "INSERT INTO ${1:table} (${2:columns}) VALUES (${3:values});"),
-	t("update", "UPDATE", "UPDATE ${1:table} SET ${2:col} = ${3:value} WHERE ${4:condition};"),
-	t("delete", "DELETE", "DELETE FROM ${1:table} WHERE ${2:condition};"),
-	t("join", "JOIN", "JOIN ${1:table} ON ${2:a.id} = ${3:b.a_id}"),
-	t("left", "LEFT JOIN", "LEFT JOIN ${1:table} ON ${2:a.id} = ${3:b.a_id}"),
-	t("group", "GROUP BY", "GROUP BY ${1:column}"),
-	t("order", "ORDER BY", "ORDER BY ${1:column} DESC"),
-	t("cte", "WITH 子查询", "WITH ${1:cte} AS (\n  $0\n)\nSELECT * FROM ${1:cte};"),
-	t("create", "CREATE TABLE", "CREATE TABLE IF NOT EXISTS ${1:table} (\n  id INTEGER PRIMARY KEY,\n  ${2:name} TEXT NOT NULL\n);"),
-];
-
-const HTML = [
-	t("div", "div 容器", '<div class="${1:wrap}">\n\t$0\n</div>'),
-	t("a", "链接", '<a href="${1:url}" target="_blank">${2:text}</a>'),
-	t("img", "图片", '<img src="${1:url}" alt="${2:alt}" loading="lazy" />'),
-	t("ul", "列表", "<ul>\n\t<li>${1:item}</li>\n</ul>"),
-	t("table", "表格", "<table>\n\t<thead>\n\t\t<tr><th>${1:列}</th></tr>\n\t</thead>\n\t<body>\n\t\t<tr><td>$0</td></tr>\n\t</body>\n</table>"),
-	t("form", "表单", '<form action="${1:/submit}" method="post">\n\t<input type="text" name="${2:name}" />\n\t<button type="submit">提交</button>\n</form>'),
-	t("script", "script 标签", '<script src="${1:app.js}"></script>'),
-	t("html5", "HTML5 骨架", '<!doctype html>\n<html lang="zh-CN">\n<head>\n\t<meta charset="utf-8" />\n\t<meta name="viewport" content="width=device-width, initial-scale=1" />\n\t<title>${1:标题}</title>\n</head>\n<body>\n\t$0\n</body>\n</html>'),
-];
-
-const CSS = [
-	t("flex", "flex 居中", "display: flex;\nalign-items: center;\njustify-content: center;"),
-	t("grid", "grid 布局", "display: grid;\ngrid-template-columns: repeat(${1:3}, 1fr);\ngap: ${2:16px};"),
-	t("center", "绝对居中", "position: absolute;\ntop: 50%;\nleft: 50%;\ntransform: translate(-50%, -50%);"),
-	t("var", "CSS 变量", "var(--${1:color})"),
-	t("media", "媒体查询", "@media (max-width: ${1:768px}) {\n\t$0\n}"),
-	t("ellipsis", "单行省略", "overflow: hidden;\nwhite-space: nowrap;\ntext-overflow: ellipsis;"),
-	t("clamp", "多行省略", "display: -webkit-box;\n-webkit-line-clamp: ${1:2};\n-webkit-box-orient: vertical;\noverflow: hidden;"),
-];
-
-const GO = [
-	t("func", "函数", "func ${1:name}(${2}) ${3:error} {\n\t$0\n}"),
-	t("iferr", "错误处理", "if err != nil {\n\treturn ${1:err}\n}"),
-	t("struct", "结构体", "type ${1:Name} struct {\n\t${2:Field} ${3:string}\n}"),
-	t("for", "for 循环", "for ${1:i} := 0; ${1:i} < ${2:n}; ${1:i}++ {\n\t$0\n}"),
-	t("range", "for range", "for ${1:k}, ${2:v} := range ${3:m} {\n\t$0\n}"),
-	t("method", "方法", "func (${1:r} *${2:Type}) ${3:Name}(${4}) ${5:error} {\n\t$0\n}"),
-];
-
-const JAVA = [
-	t("main", "main 方法", "public static void main(String[] args) {\n\t$0\n}"),
-	t("class", "类", "public class ${1:Name} {\n\tpublic ${1:Name}() {\n\t\t$0\n\t}\n}"),
-	t("for", "for 循环", "for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t$0\n}"),
-	t("try", "try / catch", "try {\n\t$0\n} catch (Exception e) {\n\te.printStackTrace();\n}"),
-];
-
-const RUST = [
-	t("fn", "函数", "fn ${1:name}(${2}) -> ${3:()} {\n\t$0\n}"),
-	t("match", "match", "match ${1:value} {\n\t${2:pattern} => ${3:result},\n\t_ => ${4:default},\n}"),
-	t("let", "let 绑定", "let ${1:mut x} = ${2:value};"),
-	t("struct", "结构体", "struct ${1:Name} {\n\t${2:field}: ${3:String},\n}"),
-];
-
-const C = [
-	t("main", "main 函数", "int main(int argc, char** argv) {\n\t$0\n\treturn 0;\n}"),
-	t("for", "for 循环", "for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t$0\n}"),
-	t("printf", "printf", 'printf("${1:%s}\\n", ${2:value});'),
-];
-
-export const KEYWORDS = {
-	js: JS, javascript: JS, jsx: JS, mjs: JS,
-	ts: JS, typescript: JS, tsx: JS,
-	python: PY, py: PY,
-	bash: BASH, sh: BASH, shell: BASH, zsh: BASH,
-	sql: SQL, mysql: SQL, postgres: SQL, sqlite: SQL,
-	html: HTML, xml: HTML, vue: HTML,
-	css: CSS, scss: CSS, less: CSS,
-	go: GO, golang: GO,
-	java: JAVA, kotlin: JAVA, csharp: JAVA, cs: JAVA,
-	rust: RUST, rs: RUST,
-	c: C, cpp: C, "c++": C,
+export {
+	KEYWORDS,
+	keywordsFor,
+	normalizeLang,
+	SUPPORTED_LANGS,
+	TEMPLATE_GROUPS,
+	ALL_TEMPLATES,
+	OBSIDIAN_TEMPLATES,
+	CALLOUT_TYPES,
+	CATEGORY_ORDER,
+	TEMPLATE_COUNT,
+	PACK_SCHEMA,
+	PACK_LIMITS,
+	validateTemplatePack,
+	registerTemplatePack,
+	registerTemplatePacks,
+	clearCustomGroups,
 };
 
-/** 归一化语言名，拿不到就返回空数组 */
-export function keywordsFor(lang) {
-	return KEYWORDS[(lang || "").toLowerCase().trim()] || [];
+
+/* --------------------------- Obsidian 正文补全 --------------------------- */
+
+/**
+ * 正文（不在代码围栏 / 公式块里）的 Obsidian 语法触发识别。
+ * before 是光标所在行、光标之前的文本。
+ * 返回 { startCh, query, mode, lang? }：
+ *   - mode "callout"  : 行首 `> [!` 之后，补全 Callout 类型
+ *   - mode "template" : `<%` 之后，按 Templater 模板补全
+ *   - mode "obsidian" : `@@` 之后，补全 Obsidian 语法 + 常用插件语法
+ */
+export function findNoteTrigger(before) {
+	// > [!wa  →  补全 warning
+	let m = before.match(/^(\s*>\s*\[!)([\w-]*)$/);
+	if (m) return { startCh: m[1].length, query: m[2], mode: "callout" };
+
+	// <%(?!%>)  →  Templater
+	const open = before.lastIndexOf("<%");
+	if (open >= 0 && before.lastIndexOf("%>") < open) {
+		return { startCh: open, query: before.slice(open + 2).trim(), mode: "template", lang: "templater" };
+	}
+
+	// @@  →  Obsidian 语法 / 插件语法总入口
+	m = before.match(/@@([^\s@]*)$/);
+	if (m) return { startCh: before.length - m[0].length, query: m[1], mode: "obsidian" };
+
+	return null;
 }
 
-/** 有内置关键字模板的语言（给设置页 / 命令提示用） */
-export const SUPPORTED_LANGS = ["js / ts", "python", "bash", "sql", "html", "css", "go", "java / kotlin / c#", "rust", "c / c++"];
+/** Callout 类型候选：输入 > [! 之后调用，query 为空时列出全部类型 */
+export function getCalloutCandidates(query) {
+	const q = String(query || "").toLowerCase();
+	const out = [];
+	for (const c of CALLOUT_TYPES) {
+		const name = c.name.toLowerCase();
+		let score = 0;
+		if (!q) score = 50;
+		else if (name === q) score = 100;
+		else if (name.startsWith(q)) score = 80;
+		else if (name.includes(q)) score = 60;
+		if (!score) continue;
+		out.push({
+			label: c.name,
+			detail: c.zh,
+			kind: "Callout",
+			body: c.name,
+			score,
+		});
+	}
+	return out.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+}
+
+/**
+ * 正文里输入 / 呼出代码块（只在 .md 文件里用）。
+ * before 是光标所在行、光标之前的文本。
+ * 只有行首或空白后面的 / 才算，避免网址、路径里的 / 误触发。
+ */
+export function findSlashTrigger(before) {
+	const m = String(before || "").match(/(^|\s)\/([^\n/]*)$/);
+	if (!m) return null;
+	return { startCh: before.length - m[2].length - 1, query: m[2].trim() };
+}
+
+/** 纯文本没有模板，单独补一个空代码块入口 */
+const SLASH_EXTRA_GROUPS = [
+	{ id: "text", name: "纯文本", aliases: ["text", "plaintext", "plain", "txt", "纯文本"], fence: "text", items: [] },
+];
+
+/**
+ * `/` 呼出的代码块候选：
+ *   - 空查询：列出所有可插入的代码块类型（每种语言一个空白围栏）
+ *   - 有查询：按语言名 / 别名 / 代码语言标记 / 模板标签与说明匹配；
+ *     命中语言时，第一项是该语言的「空代码块」，后面跟着这个语言的模板。
+ * 分组是否进入列表由分组自己的 `fence` 字段决定（内置分组在 templates.js 里组装，
+ * 外部模板包 type=codeblock 的分组注册时也带 fence）。
+ */
+export function getSlashCandidates(query = "", { maxItems = 40 } = {}) {
+	const q = String(query || "").trim().toLowerCase();
+	const groups = [];
+	for (const g of TEMPLATE_GROUPS) {
+		const fence = g.fence;
+		if (fence) groups.push({ id: g.id, name: g.name, aliases: g.aliases || [], fence, items: g.items });
+	}
+	for (const g of SLASH_EXTRA_GROUPS) groups.push(g);
+
+	const out = [];
+	let seq = 0;
+	for (const g of groups) {
+		const names = [g.name, g.id, g.fence, ...(g.aliases || [])].map((x) => String(x).toLowerCase());
+		if (!q) {
+			out.push({
+				label: `空代码块 · ${g.fence}`,
+				detail: `${g.name} · 插入空白围栏`,
+				kind: "代码块",
+				body: "```" + g.fence + "\n$0\n```\n",
+				score: 100,
+				idx: seq++,
+			});
+			continue;
+		}
+		let groupScore = 0;
+		for (const n of names) {
+			if (n === q) groupScore = Math.max(groupScore, 130);
+			else if (n.startsWith(q)) groupScore = Math.max(groupScore, 120);
+			else if (n.includes(q)) groupScore = Math.max(groupScore, 110);
+		}
+		if (groupScore) {
+			out.push({
+				label: `空代码块 · ${g.fence}`,
+				detail: `${g.name} · 插入空白围栏`,
+				kind: "代码块",
+				body: "```" + g.fence + "\n$0\n```\n",
+				score: groupScore,
+				idx: seq++,
+			});
+		}
+		for (const it of g.items) {
+			const label = String(it.label || "").toLowerCase();
+			const detail = String(it.detail || "").toLowerCase();
+			let score = 0;
+			if (label === q) score = 128;
+			else if (label.startsWith(q)) score = 112;
+			else if (label.includes(q)) score = 96;
+			else if (detail.includes(q)) score = 82;
+			else if (groupScore) score = 70;
+			if (!score) continue;
+			out.push({
+				label: it.label,
+				detail: `${g.name} · ${it.detail || ""}`.replace(/ · $/, ""),
+				kind: "代码块",
+				body: "```" + g.fence + "\n" + it.body + "\n```\n",
+				score,
+				idx: seq++,
+			});
+		}
+	}
+	const limit = q ? Math.max(1, maxItems) : Math.max(60, maxItems);
+	return out
+		.sort((a, b) => b.score - a.score || a.idx - b.idx)
+		.slice(0, limit)
+		.map(({ score, idx, ...rest }) => rest);
+}
+
+/**
+ * 模板浏览器 / 设置页搜索的匹配器：除了标签、说明、分组、类别，
+ * 也支持分组别名、围栏名、模板包 id / 名称，避免导入模板包后只记得 /mywidget
+ * 却搜不到浏览器里的 card / table。
+ */
+export function templateMatchesQuery(it, query) {
+	const q = String(query || "").trim().toLowerCase();
+	if (!q) return true;
+	const aliases = Array.isArray(it.aliases) ? it.aliases.join(" ") : "";
+	const hay = [
+		it.label,
+		it.detail,
+		it.group,
+		it.groupId,
+		it.category,
+		it.fence,
+		it.syntaxType,
+		it.packId,
+		it.packName,
+		aliases,
+	]
+		.filter(Boolean)
+		.join(" ")
+		.toLowerCase();
+	return hay.includes(q);
+}
+
+/**
+ * Obsidian 原生语法 + 插件语法候选（正文 @@、手动补全用）。
+ * 按标签 / 说明 / 分组 / 类别做包含匹配，中文也能搜（如「嵌入」「看板」）。
+ */
+export function getObsidianCandidates({ query = "", maxItems = 40 } = {}) {
+	const q = String(query || "").trim().toLowerCase();
+	const out = [];
+	for (const it of OBSIDIAN_TEMPLATES) {
+		const label = String(it.label || "").toLowerCase();
+		const detail = String(it.detail || "").toLowerCase();
+		const group = String(it.group || "").toLowerCase();
+		const category = String(it.category || "").toLowerCase();
+		const aliases = Array.isArray(it.aliases) ? it.aliases.join(" ").toLowerCase() : "";
+		const hay = `${label} ${detail} ${group} ${category} ${it.groupId || ""} ${it.packName || ""} ${aliases}`;
+		let score = 10;
+		if (q) {
+			if (label === q) score = 120;
+			else if (label.startsWith(q)) score = 100;
+			else if (label.includes(q)) score = 85;
+			else if (hay.includes(q)) score = 65;
+			else continue;
+		}
+		// 原生语法排在插件语法前，同类里保持模板库顺序
+		if (it.category === "Obsidian") score += 10;
+		out.push({
+			label: it.label,
+			detail: `${it.group} · ${it.detail || ""}`.replace(/ · $/, ""),
+			kind: it.category === "Obsidian" ? "Obsidian" : "插件",
+			// codeblock 分组的正文在笔记里要带围栏，noteBody 是包好围栏的版本；
+			// 代码围栏内补全走 getCandidates()，仍然使用不带围栏的 body。
+			body: it.noteBody || it.body,
+			score,
+		});
+	}
+	return out
+		.map((it, idx) => ({ it, idx }))
+		.sort((a, b) => b.it.score - a.it.score || a.idx - b.idx)
+		.slice(0, Math.max(1, maxItems))
+		.map((x) => x.it);
+}
+
+/** 手动补全（Ctrl+Space）候选：光标在正文时给 Obsidian 语法，在代码 / 公式块里给对应语言 */
+export function getManualCandidates({ editor, cursor, lang, snippets = [], settings = {} }) {
+	if (lang === "__note__") {
+		return getObsidianCandidates({ query: "", maxItems: settings.completionMaxItems || 30 });
+	}
+	return getCandidates({
+		editor,
+		cursor,
+		lang,
+		snippets,
+		settings: Object.assign({}, settings, { completionMinPrefix: 0, completionFromDocument: false }),
+	});
+}
 
 /* --------------------------- 占位符处理 --------------------------- */
 
@@ -262,15 +384,22 @@ export function getCandidates({ editor, cursor, lang, snippets = [], settings = 
 
 	const out = [];
 	const seen = new Set();
+	const norm = normalizeLang(lang);
 
 	if (settings.completionKeywords !== false) {
-		for (const kw of keywordsFor(lang)) {
+		for (const kw of keywordsFor(norm)) {
 			const score = matchScore(kw.label, prefix);
 			if (!score) continue;
 			const key = "kw:" + kw.label;
 			if (seen.has(key)) continue;
 			seen.add(key);
-			out.push({ label: kw.label, detail: kw.detail, kind: "关键字", body: kw.body, score: score + 30 });
+			out.push({
+				label: kw.label,
+				detail: kw.detail,
+				kind: "模板",
+				body: kw.body,
+				score: score + 30,
+			});
 		}
 	}
 
@@ -313,7 +442,7 @@ export function getCandidates({ editor, cursor, lang, snippets = [], settings = 
 
 /**
  * 计算插入：替换 [start, cursor) 这段前缀。
- * 返回 { text, cursor }，cursor 是插入后的绝对位置。
+ * 返回 { text, cursor, endCursor }，cursor 是插入后的绝对位置。
  */
 export function planInsert(editor, start, cand) {
 	const filled = fillTemplate(cand.body);

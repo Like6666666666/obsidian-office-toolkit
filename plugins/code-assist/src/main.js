@@ -13,17 +13,41 @@ import { DEFAULT_SNIPPETS } from "./snippets.js";
 import {
 	decorateAll,
 	findFenceRange,
+	findCompletionRegion,
 	readFencedCode,
 	sanitizeCode,
 	copyText,
 } from "./codeblock.js";
 import { callAI } from "./ai.js";
-import { getCandidates, planInsert, wordAtCursor, SUPPORTED_LANGS } from "./completion.js";
+import {
+	getCandidates,
+	getCalloutCandidates,
+	getObsidianCandidates,
+	getManualCandidates,
+	findNoteTrigger,
+	findSlashTrigger,
+	getSlashCandidates,
+	planInsert,
+	wordAtCursor,
+	SUPPORTED_LANGS,
+	templateMatchesQuery,
+	ALL_TEMPLATES,
+	TEMPLATE_COUNT,
+	TEMPLATE_GROUPS,
+	CATEGORY_ORDER,
+	normalizeLang,
+	PACK_SCHEMA,
+	validateTemplatePack,
+	registerTemplatePacks,
+} from "./completion.js";
+import { extractUrl, buildWebEmbed, embedKindLabel } from "./webembed.js";
 
 const LANGS = [
 	"js", "ts", "python", "java", "go", "rust", "c", "cpp", "csharp",
-	"sql", "bash", "powershell", "json", "yaml", "html", "css", "php",
-	"ruby", "swift", "kotlin", "lua", "r", "matlab", "plaintext",
+	"sql", "mongodb", "redis", "bash", "powershell", "json", "yaml", "toml",
+	"html", "css", "php", "ruby", "swift", "kotlin", "lua", "r", "julia", "dart",
+	"matlab", "latex", "spice", "verilog", "vhdl", "mermaid", "md",
+	"docker", "make", "git", "plaintext",
 ];
 
 const DEFAULT_SETTINGS = {
@@ -32,7 +56,11 @@ const DEFAULT_SETTINGS = {
 	foldLines: 30,
 	defaultLang: "js",
 	codeNoteDir: "代码",
+	webEmbedDir: "网页嵌入",
 	enableCompletion: true,
+	completionMath: true,
+	completionObsidian: true,
+	completionSlash: true,
 	completionMinPrefix: 2,
 	completionMaxItems: 30,
 	completionKeywords: true,
@@ -44,6 +72,7 @@ const DEFAULT_SETTINGS = {
 	aiModel: "qwen2.5:7b",
 	aiKey: "",
 	snippets: DEFAULT_SNIPPETS,
+	templatePacks: [],
 };
 
 /* ------------------------------ 语言选择 ------------------------------ */
@@ -129,6 +158,8 @@ class SnippetSuggest extends EditorSuggest {
 	constructor(app, plugin) {
 		super(app);
 		this.plugin = plugin;
+		// Obsidian 的真实 EditorSuggest 上下文只会保留 start/end/query，自定义字段要另存在实例上
+		this.pendingInCode = false;
 	}
 
 	onTrigger(cursor, editor) {
@@ -138,11 +169,12 @@ class SnippetSuggest extends EditorSuggest {
 		// 光标正踩在围栏那一行上时不触发（避免把 ``` 改坏）
 		if (/^\s*(`{3,}|~{3,})/.test(editor.getLine(cursor.line))) return null;
 		const fence = findFenceRange(editor, cursor.line);
+		this.pendingInCode = !!fence;
 		return {
 			start: { line: cursor.line, ch: cursor.ch - m[0].length },
 			end: cursor,
 			query: m[1],
-			inCode: !!fence,
+			inCode: this.pendingInCode,
 		};
 	}
 
@@ -164,7 +196,8 @@ class SnippetSuggest extends EditorSuggest {
 		if (!ctx) return;
 		const { editor } = ctx;
 		// 代码块内直接插正文，块外才包围栏
-		const insert = ctx.inCode ? s.code.replace(/\n+$/, "") : buildSnippetBlock(s, editor, ctx.start);
+		const inCode = ctx.inCode !== undefined ? ctx.inCode : this.pendingInCode;
+		const insert = inCode ? s.code.replace(/\n+$/, "") : buildSnippetBlock(s, editor, ctx.start);
 		editor.replaceRange(insert, ctx.start, ctx.end);
 	}
 }
@@ -175,37 +208,96 @@ class CodeCompletionSuggest extends EditorSuggest {
 	constructor(app, plugin) {
 		super(app);
 		this.plugin = plugin;
+		// Obsidian 真实编辑器只把 start/end/query 传进 context；mode/lang 另存实例，
+		// 否则 /、@@、Callout、Templater 都会掉进普通语言补全分支。
+		this.pendingMeta = null;
 	}
 
 	onTrigger(cursor, editor) {
+		this.pendingMeta = null;
 		const s = this.plugin.settings;
 		if (!s.enableCompletion) return null;
-		const fence = findFenceRange(editor, cursor.line);
-		if (!fence) return null;
-		// 围栏行本身不补全
-		if (cursor.line === fence.start || cursor.line === fence.end) return null;
 		const line = editor.getLine(cursor.line) || "";
 		const before = line.slice(0, cursor.ch);
 		// ;; 交给片段补全处理，别两个弹窗抢
 		if (/;;[^\s;`]*$/.test(before)) return null;
-		const m = before.match(/([\w$@#.-]*[\w$@-])$/);
-		if (!m) return null;
-		if (m[1].length < Math.max(1, s.completionMinPrefix ?? 2)) return null;
+
+		// ① 代码围栏 或 数学公式块：按语言 / 领域补全
+		const region = findCompletionRegion(editor, cursor.line);
+		if (region) {
+			if (region.kind === "math" && !s.completionMath) return null;
+			// 单行的公式块（$$ E=mc^2 $$）整行都算内容，不跳过
+			const singleLine = region.start === region.end;
+			if (!singleLine && (cursor.line === region.start || cursor.line === region.end)) return null;
+			const m = before.match(/([\w$@#.-]*[\w$@-])$/);
+			if (!m) return null;
+			if (m[1].length < Math.max(1, s.completionMinPrefix ?? 2)) return null;
+			this.pendingMeta = { mode: "region", lang: region.lang || s.defaultLang };
+			return {
+				start: { line: cursor.line, ch: cursor.ch - m[1].length },
+				end: cursor,
+				query: m[1],
+				lang: this.pendingMeta.lang,
+				mode: "region",
+			};
+		}
+
+		// ② 正文：Obsidian 语法 + 常用插件语法
+		if (s.completionObsidian === false) return null;
+		const trig = findNoteTrigger(before);
+		if (trig) {
+			this.pendingMeta = { mode: trig.mode, lang: trig.lang || "" };
+			return {
+				start: { line: cursor.line, ch: trig.startCh },
+				end: cursor,
+				query: trig.query,
+				mode: this.pendingMeta.mode,
+				lang: this.pendingMeta.lang,
+			};
+		}
+
+		// ③ 正文里输入 / → 呼出代码块（只在 .md 文件里）
+		if (s.completionSlash === false) return null;
+		const file = this.plugin.app.workspace.getActiveFile();
+		if (!file || file.extension !== "md") return null;
+		const slash = findSlashTrigger(before);
+		if (!slash) return null;
+		this.pendingMeta = { mode: "slash", lang: "" };
 		return {
-			start: { line: cursor.line, ch: cursor.ch - m[1].length },
+			start: { line: cursor.line, ch: slash.startCh },
 			end: cursor,
-			query: m[1],
-			lang: fence.lang || s.defaultLang,
+			query: slash.query,
+			mode: this.pendingMeta.mode,
 		};
 	}
 
 	getSuggestions(context) {
+		const s = this.plugin.settings;
+		const meta = this.pendingMeta || {};
+		const mode = context.mode || meta.mode || "";
+		const lang = context.lang || meta.lang || "";
+		if (mode === "callout") return getCalloutCandidates(context.query);
+		if (mode === "slash") {
+			return getSlashCandidates(context.query, {
+				maxItems: Math.max(10, s.completionMaxItems || 40),
+			});
+		}
+		if (mode === "obsidian") {
+			return getObsidianCandidates({
+				query: context.query,
+				maxItems: Math.max(10, s.completionMaxItems || 40),
+			});
+		}
+		const settings =
+			mode === "template"
+				? Object.assign({}, s, { completionMinPrefix: 0, completionFromDocument: false })
+				: s;
 		return getCandidates({
 			editor: context.editor,
 			cursor: context.end,
-			lang: context.lang,
-			snippets: this.plugin.settings.snippets,
-			settings: this.plugin.settings,
+			lang,
+			snippets: s.snippets,
+			settings,
 		});
 	}
 
@@ -247,18 +339,16 @@ class ManualCompletionModal extends SuggestModal {
 		this.editor = editor;
 		this.lang = lang;
 		this.base = cursor;
-		this.items = getCandidates({
+		this.items = getManualCandidates({
 			editor,
 			cursor,
 			lang,
 			snippets: this.plugin.settings.snippets,
-			settings: Object.assign({}, this.plugin.settings, {
-				completionMinPrefix: 0,
-				completionFromDocument: false,
-			}),
+			settings: this.plugin.settings,
 		});
 		if (!this.items.length) {
-			new Notice(`没有可补全的内容（语言 ${lang}）`);
+			const where = lang === "__note__" ? "正文" : `语言 ${lang}`;
+			new Notice(`没有可补全的内容（${where}）`);
 			return;
 		}
 		this.open();
@@ -283,6 +373,81 @@ class ManualCompletionModal extends SuggestModal {
 	}
 }
 
+/**
+ * 模板库浏览器：不用记缩写，直接搜「公式 / 分压 / 建表 / 视频」也能找到。
+ * 当前代码块（或公式块）对应的语言会排在前面。
+ */
+class TemplateBrowserModal extends SuggestModal {
+	constructor(app) {
+		super(app);
+		this.setPlaceholder("搜模板：嵌入 / callout / dataview / for / 分压 / 麦克斯韦…");
+		this.currentLang = "";
+		this.currentGroup = "";
+		const editor = app.workspace.activeEditor?.editor;
+		if (editor) {
+			const region = findCompletionRegion(editor, editor.getCursor().line);
+			if (region) {
+				this.currentLang = normalizeLang(region.lang || "");
+				const g = TEMPLATE_GROUPS.find((x) => x.aliases.includes(this.currentLang));
+				if (g) this.currentGroup = g.id;
+			}
+		}
+	}
+
+	getSuggestions(query) {
+		const q = (query || "").trim().toLowerCase();
+		let items = ALL_TEMPLATES.map((it) => ({
+			...it,
+			first: this.currentGroup && it.groupId === this.currentGroup ? 0 : 1,
+			cat: Math.max(0, CATEGORY_ORDER.indexOf(it.category)),
+		}));
+		if (q) {
+			items = items.filter((it) => templateMatchesQuery(it, q));
+		}
+		return items
+			.sort(
+				(a, b) =>
+					a.first - b.first ||
+					a.cat - b.cat ||
+					a.group.localeCompare(b.group) ||
+					a.label.localeCompare(b.label),
+			)
+			.slice(0, 100);
+	}
+
+	renderSuggestion(it, el) {
+		const row = el.createDiv();
+		row.style.cssText = "display:flex;align-items:center;gap:8px;";
+		const label = row.createEl("span", { text: it.label });
+		label.style.cssText = "font-family:var(--font-monospace);font-size:13px;";
+		const badge = row.createEl("span", { text: it.group });
+		badge.style.cssText =
+			"font-size:10px;padding:0 5px;border-radius:4px;color:var(--text-muted);border:1px solid var(--background-modifier-border);";
+		if (it.detail) {
+			const d = row.createEl("small", { text: it.detail });
+			d.style.cssText = "color:var(--text-faint);font-size:11px;";
+		}
+	}
+
+	onChooseSuggestion(it) {
+		const editor = this.app.workspace.activeEditor?.editor;
+		if (!editor) {
+			new Notice("先把光标放到要插入的位置（正文、代码块或公式块都行）");
+			return;
+		}
+		const cursor = editor.getCursor();
+		const w = wordAtCursor(editor, cursor);
+		const start = w ? w.start : cursor;
+		// 代码块分组的模板在正文里插入要带围栏；光标已经在代码围栏里时只插正文，避免嵌套围栏
+		const region = findCompletionRegion(editor, cursor.line);
+		const chosen = it.noteBody && !region ? Object.assign({}, it, { body: it.noteBody }) : it;
+		const plan = planInsert(editor, start, chosen);
+		editor.replaceRange(plan.text, start, cursor);
+		editor.setCursor(plan.cursor);
+		new Notice(`已插入：${it.label}（${it.group}）`);
+	}
+}
+
 /** 生成插入文本：行中触发时先补一个换行，避免围栏粘在句子里 */
 function buildSnippetBlock(s, editor, start) {
 	const before = editor.getLine(start.line).slice(0, start.ch);
@@ -296,6 +461,7 @@ function buildSnippetBlock(s, editor, start) {
 export default class CodeAssistPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
+		this.applyTemplatePacks();
 
 		this.registerMarkdownPostProcessor((el) => {
 			if (!this.settings.enableBar) return;
@@ -462,9 +628,9 @@ export default class CodeAssistPlugin extends Plugin {
 			name: "代码补全（手动呼出）",
 			editorCallback: (editor) => {
 				const cursor = editor.getCursor();
-				const fence = findFenceRange(editor);
-				const lang = (fence && fence.lang) || this.settings.defaultLang;
-				const w = wordAtCursor(editor, cursor);
+				const region = findCompletionRegion(editor, cursor.line);
+				const lang = region ? region.lang || this.settings.defaultLang : "__note__";
+				const w = region ? wordAtCursor(editor, cursor) : null;
 				const start = w ? w.start : cursor;
 				new ManualCompletionModal(this.app, this, (c) => {
 					const plan = planInsert(editor, start, c);
@@ -476,10 +642,44 @@ export default class CodeAssistPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "embed-web",
+			name: "插入网页嵌入（Obsidian 自带语法）",
+			callback: async () => {
+				let prefill = "";
+				try {
+					prefill = extractUrl(await navigator.clipboard.readText());
+				} catch (e) {}
+				new UrlModal(this.app, prefill, (value) => this.insertWebEmbed(value)).open();
+			},
+		});
+
+		this.addCommand({
+			id: "embed-clipboard",
+			name: "把剪贴板里的链接嵌入当前笔记",
+			callback: async () => {
+				let text = "";
+				try {
+					text = await navigator.clipboard.readText();
+				} catch (e) {}
+				if (!extractUrl(text)) {
+					new Notice("剪贴板里没有可识别的网址");
+					return;
+				}
+				await this.insertWebEmbed(text);
+			},
+		});
+
+		this.addCommand({
+			id: "browse-templates",
+			name: `浏览模板库（共 ${ALL_TEMPLATES.length} 个模板）`,
+			callback: () => new TemplateBrowserModal(this.app).open(),
+		});
+
+		this.addCommand({
 			id: "list-completion-langs",
 			name: "查看支持补全的语言",
 			callback: () => {
-				new Notice(`代码补全支持：${SUPPORTED_LANGS.join("、")}`, 8000);
+				new Notice(`覆盖 ${TEMPLATE_GROUPS.length} 个语言 / 领域、${ALL_TEMPLATES.length} 个模板：Obsidian 语法、Dataview、Templater、Tasks、编程语言、数理公式、电路仿真等。执行命令「浏览模板库」可搜索全部。`, 10000);
 			},
 		});
 
@@ -532,16 +732,111 @@ ${(code || "").trim()}
 		modal.open();
 	}
 
+	/** 把网址转成 Obsidian 内置嵌入语法；有活动笔记就插到光标处，没有就新建笔记 */
+	async insertWebEmbed(rawUrl) {
+		const embed = buildWebEmbed(rawUrl);
+		if (!embed) {
+			new Notice("没有识别到有效网址，请粘贴 http(s):// 开头的链接");
+			return null;
+		}
+		const editor = this.app.workspace.activeEditor?.editor;
+		if (editor) {
+			const cursor = editor.getCursor();
+			const line = editor.getLine(cursor.line) || "";
+			const before = line.slice(0, cursor.ch);
+			const block = embed.syntax;
+			const prefix = cursor.ch > 0 && before.trim() ? "\n" : "";
+			const suffix = cursor.ch >= line.length || !line.slice(cursor.ch).trim() ? "\n" : "\n";
+			if (editor.getSelection()) {
+				editor.replaceSelection(block);
+			} else {
+				editor.replaceRange(prefix + block + suffix, cursor);
+			}
+			new Notice(`已插入${embedKindLabel(embed.kind)}嵌入语法`);
+			return embed;
+		}
+		// 没有打开的笔记：新建一篇放嵌入语法
+		const now = new Date();
+		const p2 = (n) => String(n).padStart(2, "0");
+		const date = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+		const time = `${p2(now.getHours())}${p2(now.getMinutes())}`;
+		const folder = normalizePath(this.settings.webEmbedDir || "");
+		await ensureFolder(this.app, folder);
+		const base = `网页嵌入-${date}-${time}`;
+		let path = normalizePath(folder ? `${folder}/${base}.md` : `${base}.md`);
+		let i = 2;
+		while (this.app.vault.getAbstractFileByPath(path)) {
+			path = normalizePath(folder ? `${folder}/${base} ${i}.md` : `${base} ${i}.md`);
+			i++;
+		}
+		const body = `---\ntype: 网页嵌入\nurl: ${embed.url}\ncreated: ${date}\n---\n\n# 网页嵌入\n\n${embed.syntax}\n`;
+		const file = await this.app.vault.create(path, body);
+		if (file && typeof file === "object" && this.app.workspace.getLeaf) {
+			await this.app.workspace.getLeaf(false).openFile?.(file);
+		}
+		new Notice(`已新建 ${path}`);
+		return embed;
+	}
+
 	async loadSettings() {
 		const data = await this.loadData();
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
 		if (!Array.isArray(this.settings.snippets) || !this.settings.snippets.length) {
 			this.settings.snippets = DEFAULT_SNIPPETS.slice();
 		}
+		if (!Array.isArray(this.settings.templatePacks)) {
+			this.settings.templatePacks = [];
+		}
 	}
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+	}
+
+	/** 把设置里启用的模板包重新注册到模板库（先清旧的外部模板，内置模板不受影响） */
+	applyTemplatePacks() {
+		const active = (this.settings.templatePacks || []).filter((p) => p && p.enabled !== false);
+		const res = registerTemplatePacks(active);
+		if (!res.ok) console.warn("[代码辅助] 模板包加载失败：", res.errors);
+		return res;
+	}
+
+	/** 导入一个模板包：校验 → 写入设置 → 重新注册；失败自动回滚 */
+	async importTemplatePack(pack) {
+		const checked = validateTemplatePack(pack);
+		if (!checked.ok) return checked;
+		const normalized = checked.pack;
+		const existing = Array.isArray(this.settings.templatePacks) ? this.settings.templatePacks.slice() : [];
+		if (existing.some((p) => p && p.id === normalized.id)) {
+			return { ok: false, errors: [`模板包 id 已存在：${normalized.id}（先删除旧包再导入）`] };
+		}
+		normalized.enabled = true;
+		this.settings.templatePacks = existing.concat(normalized);
+		const result = this.applyTemplatePacks();
+		if (!result.ok) {
+			this.settings.templatePacks = existing;
+			this.applyTemplatePacks();
+			return { ok: false, errors: result.errors };
+		}
+		await this.saveSettings();
+		return { ok: true, errors: [], pack: normalized };
+	}
+
+	/** 删除模板包（按 pack id） */
+	async removeTemplatePack(id) {
+		this.settings.templatePacks = (this.settings.templatePacks || []).filter((p) => p && p.id !== id);
+		this.applyTemplatePacks();
+		await this.saveSettings();
+	}
+
+	/** 启用 / 停用模板包 */
+	async setTemplatePackEnabled(id, enabled) {
+		const pack = (this.settings.templatePacks || []).find((p) => p && p.id === id);
+		if (!pack) return false;
+		pack.enabled = !!enabled;
+		this.applyTemplatePacks();
+		await this.saveSettings();
+		return true;
 	}
 }
 
@@ -660,13 +955,93 @@ class CodeAssistSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("在代码块内自动补全")
-			.setDesc("在 ``` 围栏里打字时弹出候选：语言关键字模板、片段库、本文档已出现的标识符。")
+			.setDesc("在 ``` 围栏里打字时弹出候选：编程语言模板、Obsidian 插件语法（dataview / templater / chart 等）、片段库、本文档已出现的标识符。")
 			.addToggle((t) =>
 				t.setValue(s.enableCompletion).onChange(async (v) => {
 					s.enableCompletion = v;
 					await this.plugin.saveSettings();
 				}),
 			);
+
+		new Setting(containerEl)
+			.setName("在正文里补全 Obsidian / 插件语法")
+			.setDesc("触发方式：行首输入 > [! 补全 Callout 类型；输入 <% 补全 Templater；输入 @@ 搜 Obsidian 原生语法与常用插件语法；也可用「代码补全（手动呼出）」。")
+			.addToggle((t) =>
+				t.setValue(s.completionObsidian !== false).onChange(async (v) => {
+					s.completionObsidian = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("在 .md 正文输入 / 呼出代码块")
+			.setDesc("在 Markdown 笔记正文里输入 /，弹出所有代码块类型；继续输入语言或关键词筛选（如 /python、/排序），回车插入带围栏的代码块，光标自动停在要填的位置。")
+			.addToggle((t) =>
+				t.setValue(s.completionSlash !== false).onChange(async (v) => {
+					s.completionSlash = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("在数学公式块里也补全")
+			.setDesc("$$ … $$、\\[ … \\]、\\begin{align} 里输入时套用 LaTeX 模板（分式、求和、麦克斯韦方程组等）。")
+			.addToggle((t) =>
+				t.setValue(s.completionMath !== false).onChange(async (v) => {
+					s.completionMath = v;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName(`模板库（${ALL_TEMPLATES.length} 个模板）`)
+			.setDesc("分七大组：Obsidian 语法、Obsidian 插件、编程语言、Web / 可视化、数据 / 数据库、理科 / 工程、配置 / 工具，中文英文都能搜。")
+			.addButton((b) =>
+				b.setButtonText("打开模板库").onClick(() => new TemplateBrowserModal(this.app).open()),
+			);
+
+		const packs = Array.isArray(s.templatePacks) ? s.templatePacks : [];
+		containerEl.createEl("h3", { text: `插件模板包（${packs.length}）` });
+		containerEl.createEl("p", {
+			text: `给 Code Assist 添加新插件的语法与代码块：导入符合 ${PACK_SCHEMA} 的 JSON 模板包后，/ 列表、@@ 搜索、代码围栏内补全和模板浏览器都会立即生效，无需重新打包。`,
+			cls: "setting-item-description",
+		});
+		if (!packs.length) {
+			containerEl.createEl("p", {
+				text: "还没有导入模板包。支持 type=codeblock（围栏代码块）和 type=markdown（行内 / 区块正文语法）两类分组。",
+				cls: "setting-item-description",
+			});
+		}
+		packs.forEach((pack) => {
+			const groups = Array.isArray(pack.groups) ? pack.groups : [];
+			const itemCount = groups.reduce((n, g) => n + (Array.isArray(g.items) ? g.items.length : 0), 0);
+			const item = new Setting(containerEl)
+				.setName(`${pack.name || pack.id}${pack.enabled === false ? "（已停用）" : ""}`)
+				.setDesc(`id: ${pack.id} · v${pack.version || "1.0.0"} · ${groups.length} 个分组 · ${itemCount} 个模板`);
+			item.addToggle((t) =>
+				t.setValue(pack.enabled !== false).onChange(async (v) => {
+					await this.plugin.setTemplatePackEnabled(pack.id, v);
+					new Notice(`已${v ? "启用" : "停用"}模板包：${pack.name || pack.id}`);
+					this.display();
+				}),
+			);
+			item.addButton((b) =>
+				b.setButtonText("删除").setWarning().onClick(async () => {
+					await this.plugin.removeTemplatePack(pack.id);
+					new Notice(`已删除模板包：${pack.name || pack.id}`);
+					this.display();
+				}),
+			);
+		});
+		new Setting(containerEl)
+			.setName("导入 / 导出模板包")
+			.setDesc(`模板包格式：${PACK_SCHEMA}（JSON，详见 README / 示例模板包）`)
+			.addButton((b) =>
+				b.setButtonText("导入模板包").setCta().onClick(() =>
+					new ImportPackModal(this.app, async (data) => this.plugin.importTemplatePack(data), () => this.display()).open(),
+				),
+			)
+			.addButton((b) => b.setButtonText("导出全部").onClick(() => this.exportPacks()));
 
 		new Setting(containerEl)
 			.setName("触发所需最少字符")
@@ -688,8 +1063,8 @@ class CodeAssistSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("补全来源：语言关键字")
-			.setDesc(`支持 ${SUPPORTED_LANGS.join(" / ")}`)
+			.setName("补全来源：模板库")
+			.setDesc(`${TEMPLATE_GROUPS.length} 个语言 / 领域，共 ${ALL_TEMPLATES.length} 个模板：Obsidian 语法 / Dataview / Templater / Tasks / JS / Python / LaTeX / SPICE 等`)
 			.addToggle((t) =>
 				t.setValue(s.completionKeywords !== false).onChange(async (v) => {
 					s.completionKeywords = v;
@@ -802,6 +1177,61 @@ class CodeAssistSettingTab extends PluginSettingTab {
 			}),
 		);
 	}
+
+	/** 导出全部模板包为 JSON 文件（单个直接导出对象，多个导出数组） */
+	exportPacks() {
+		const packs = Array.isArray(this.plugin.settings.templatePacks) ? this.plugin.settings.templatePacks : [];
+		if (!packs.length) {
+			new Notice("还没有可导出的模板包");
+			return;
+		}
+		const data = packs.length === 1 ? packs[0] : packs;
+		const text = JSON.stringify(data, null, 2);
+		const blob = new Blob([text], { type: "application/json" });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = url;
+		a.download = packs.length === 1 ? `code-assist-pack-${packs[0].id}.json` : "code-assist-template-packs.json";
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		new Notice(`已导出 ${packs.length} 个模板包`);
+	}
+}
+
+class UrlModal extends Modal {
+	constructor(app, preset, onSubmit) {
+		super(app);
+		this.value = preset || "";
+		this.onSubmit = onSubmit;
+	}
+	onOpen() {
+		const { contentEl } = this;
+		contentEl.createEl("h3", { text: "插入网页嵌入" });
+		contentEl.createEl("p", {
+			text: "普通网页用 iframe，YouTube / 推文用 ![](链接)，都是 Obsidian 自带语法，不会抓取网页正文。",
+			cls: "setting-item-description",
+		});
+		const input = contentEl.createEl("input", { type: "text" });
+		input.placeholder = "粘贴网址，例如 https://example.com 或 B 站 / YouTube 链接";
+		input.value = this.value;
+		input.style.cssText =
+			"width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--background-modifier-border);background:var(--background-primary);color:var(--text-normal);";
+		input.focus();
+		const go = () => {
+			const v = input.value.trim();
+			if (!v) return;
+			this.close();
+			this.onSubmit(v);
+		};
+		input.addEventListener("keydown", (e) => e.key === "Enter" && go());
+		const row = contentEl.createDiv();
+		row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:14px;";
+		row.createEl("button", { text: "取消" }).addEventListener("click", () => this.close());
+		row.createEl("button", { text: "插入嵌入", cls: "mod-cta" }).addEventListener("click", go);
+	}
+	onClose() {
+		this.contentEl.empty();
+	}
 }
 
 class AddSnippetModal extends Modal {
@@ -839,6 +1269,103 @@ class AddSnippetModal extends Modal {
 				code: code.value.replace(/\t/g, "  "),
 			});
 		});
+	}
+	onClose() {
+		this.contentEl.empty();
+	}
+}
+
+/* ------------------------------ 导入模板包 ------------------------------ */
+
+class ImportPackModal extends Modal {
+	constructor(app, onSubmit, onDone) {
+		super(app);
+		this.onSubmit = onSubmit;
+		this.onDone = onDone;
+	}
+	onOpen() {
+		const { contentEl } = this;
+		contentEl.createEl("h3", { text: "导入模板包（JSON）" });
+		contentEl.createEl("p", {
+			text: `支持 ${PACK_SCHEMA} 格式：可以导入单个模板包对象，也可以导入「导出全部」得到的数组。只接受纯文本模板，不会执行任何脚本。`,
+			cls: "setting-item-description",
+		});
+
+		const fileWrap = contentEl.createDiv();
+		fileWrap.style.cssText = "margin:10px 0 6px;";
+		const fileInput = fileWrap.createEl("input", { type: "file" });
+		try {
+			fileInput.accept = ".json,application/json";
+		} catch (e) {}
+
+		const ta = contentEl.createEl("textarea");
+		ta.placeholder = "选择 .json 文件，或直接在这里粘贴模板包 JSON…";
+		ta.style.cssText =
+			"width:100%;height:220px;margin:6px 0;padding:8px 10px;font-family:var(--font-monospace);font-size:12px;border-radius:6px;border:1px solid var(--background-modifier-border);background:var(--background-primary);color:var(--text-normal);";
+
+		const msg = contentEl.createEl("div");
+		msg.style.cssText = "color:var(--text-error);white-space:pre-wrap;font-size:12px;min-height:18px;margin:4px 0;";
+		const showError = (text) => {
+			if (!text) {
+				if (msg.setText) msg.setText("");
+				else msg.textContent = "";
+				return;
+			}
+			if (msg.setText) msg.setText(text);
+			else msg.textContent = text;
+		};
+
+		fileInput.addEventListener("change", () => {
+			const file = fileInput.files && fileInput.files[0];
+			if (!file) return;
+			const reader = new FileReader();
+			reader.onload = () => {
+				ta.value = String(reader.result || "");
+				showError("");
+			};
+			reader.onerror = () => showError("读取文件失败，请重试或直接粘贴 JSON 文本");
+			reader.readAsText(file);
+		});
+
+		let busy = false;
+		const doImport = async () => {
+			if (busy) return;
+			let data;
+			try {
+				data = JSON.parse(ta.value);
+			} catch (e) {
+				showError(`JSON 解析失败：${e.message || e}`);
+				return;
+			}
+			const list = Array.isArray(data) ? data : [data];
+			if (!list.length) {
+				showError("模板包内容为空");
+				return;
+			}
+			busy = true;
+			showError("");
+			const errors = [];
+			let okCount = 0;
+			for (const pack of list) {
+				const res = await this.onSubmit(pack);
+				if (res && res.ok) okCount++;
+				else errors.push((res && res.errors && res.errors.join("；")) || "导入失败");
+			}
+			busy = false;
+			if (errors.length) {
+				showError(errors.join("\n"));
+				if (okCount && this.onDone) this.onDone();
+				return;
+			}
+			this.close();
+			if (this.onDone) this.onDone();
+			new Notice(`已导入 ${okCount} 个模板包`);
+		};
+
+		const row = contentEl.createDiv();
+		row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:8px;";
+		row.createEl("button", { text: "取消" }).addEventListener("click", () => this.close());
+		row.createEl("button", { text: "导入", cls: "mod-cta" }).addEventListener("click", doImport);
 	}
 	onClose() {
 		this.contentEl.empty();

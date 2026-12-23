@@ -149,7 +149,7 @@ def draw_chrome(img, sel=None, tab="项目计划.md"):
         (0, "folder", "画布", False),
         (1, "file", "产品架构.canvas", True),
         (0, "folder", "模板", False),
-        (0, "folder", "剪藏", False),
+        (0, "folder", "网页嵌入", False),
         (0, "folder", "代码", False),
         (0, "file-text", "README.md", False),
     ]
@@ -175,13 +175,13 @@ def draw_chrome(img, sel=None, tab="项目计划.md"):
 
     body = [
         ("h", "本周目标"),
-        ("p", "把「模板、剪藏、代码」三件事收进一个面板，不再每次翻命令面板。"),
+        ("p", "把「模板、嵌入、代码」三件事收进一个面板，不再每次翻命令面板。"),
         ("h", "任务"),
         ("li", "01", ".md 文件右键出现「办公工具箱」入口"),
         ("li", "02", ".canvas 文件右键 → 转成大纲笔记"),
         ("li", "03", "左侧 ribbon 常驻按钮，点一下开面板"),
         ("h", "备注"),
-        ("p", "四个插件共用一套模板与抓取逻辑，配置都写在 data.json 里。"),
+        ("p", "三个插件共用一套模板与补全逻辑，配置都写在 data.json 里。"),
     ]
     for row in body:
         kind = row[0]
@@ -215,8 +215,8 @@ def draw_canvas_view(img):
         for gy in range(y0 + 12, y1, 24):
             d.point((gx, gy), fill="#2a2a2a")
     nodes = [
-        (x0 + 60, y0 + 420, 220, 84, "想法：把模板、剪藏、\n代码收进一个面板", "#b3a6ff"),
-        (x0 + 430, y0 + 180, 250, 80, "三个子插件：\n固定模板 / 代码辅助 / 网页剪藏", "#dadada"),
+        (x0 + 60, y0 + 420, 220, 84, "想法：把模板、嵌入、\n代码收进一个面板", "#b3a6ff"),
+        (x0 + 430, y0 + 180, 250, 80, "三个子插件：\n固定模板 / 代码辅助 / 网页嵌入", "#dadada"),
         (x0 + 430, y0 + 420, 250, 80, "第四层：办公工具箱\n面板 + 右键入口", "#7ee0a8"),
     ]
     # 连线
@@ -279,7 +279,7 @@ def draw_panel(img):
                 text(d, (tx, cy + 28), ellipsize(d, it["sub"], font(11), cw - 44), font(11), MUTED, anchor="la")
             y += ((len(sec["items"]) + 1) // 2) * (ch + 8) - 8
 
-        elif sec.get("kind") == "clip":
+        elif sec.get("kind") == "embed":
             rrect(d, [x0, y, x0 + w - 96, y + 34], 7, fill=BG0, outline=BORDER)
             text(d, (x0 + 10, y + 17), sec["placeholder"], font(12), FAINT, anchor="lm")
             rrect(d, [x0 + w - 88, y, x0 + w, y + 34], 7, fill=ACCENT)
@@ -367,7 +367,7 @@ def build(sel, tab, menu=None, name="shot.png", note="", canvas_view=False):
             (0, "folder", "日记", False), (0, "folder", "会议", False), (0, "folder", "项目", False),
             (1, "file-text", "项目计划.md", True), (1, "file-text", "需求拆解.md", False),
             (0, "folder", "画布", False), (1, "file", "产品架构.canvas", True),
-            (0, "folder", "模板", False), (0, "folder", "剪藏", False), (0, "folder", "代码", False),
+            (0, "folder", "模板", False), (0, "folder", "网页嵌入", False), (0, "folder", "代码", False),
             (0, "file-text", "README.md", False),
         ]:
             if nm == sel:

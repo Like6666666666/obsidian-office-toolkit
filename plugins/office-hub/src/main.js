@@ -3,21 +3,9 @@ import { ToolkitUpdateSettingTab } from "./updater.js";
 
 export const VIEW_TYPE = "ob-office-hub-view";
 
-/* 面板上的「快速新建」：命令 id 对应另外三个插件 */
-const NEW_ACTIONS = [
-	{ label: "日记", sub: "今天干了什么", icon: "📔", cmd: "ob-fixed-templates:new-daily", need: "固定模板" },
-	{ label: "会议纪要", sub: "议题 · 结论 · 待办", icon: "🗒️", cmd: "ob-fixed-templates:new-meeting", need: "固定模板" },
-	{ label: "项目笔记", sub: "目标 · 里程碑 · 风险", icon: "🎯", cmd: "ob-fixed-templates:new-project", need: "固定模板" },
-	{ label: "读书笔记", sub: "摘录 · 理解 · 行动", icon: "📚", cmd: "ob-fixed-templates:new-reading", need: "固定模板" },
-	{ label: "代码笔记", sub: "场景 · 代码 · 踩坑", icon: "⌨️", cmd: "ob-fixed-templates:new-code", need: "固定模板" },
-	{ label: "学习笔记", sub: "概念 · 用法 · 复习", icon: "🧠", cmd: "ob-fixed-templates:new-study", need: "固定模板" },
-	{ label: "排障记录", sub: "现象 · 根因 · 预防", icon: "🔧", cmd: "ob-fixed-templates:new-bug", need: "固定模板" },
-	{ label: "周报", sub: "完成 · 阻塞 · 下周", icon: "📊", cmd: "ob-fixed-templates:new-weekly", need: "固定模板" },
-	{ label: "灵感速记", sub: "一句话抓住它", icon: "💡", cmd: "ob-fixed-templates:new-idea", need: "固定模板" },
-	{ label: "网页剪藏", sub: "空白剪藏笔记", icon: "✂️", cmd: "ob-fixed-templates:new-clip", need: "固定模板" },
-];
-
 const CODE_ACTIONS = [
+	{ label: "补全 Obsidian / 插件语法", sub: "正文 @@ / > [! / <% 或手动呼出", cmd: "ob-code-assist:trigger-completion", need: "代码辅助" },
+	{ label: "浏览模板库", sub: "Obsidian 语法 + 插件 + 编程语言", cmd: "ob-code-assist:browse-templates", need: "代码辅助" },
 	{ label: "插入代码片段", sub: "弹窗搜索片段库", cmd: "ob-code-assist:insert-snippet", need: "代码辅助" },
 	{ label: "清洗当前代码块", sub: "零宽字符 / NBSP / 中文标点", cmd: "ob-code-assist:clean-current-block", need: "代码辅助" },
 	{ label: "生成代码笔记", sub: "把选中代码变成一篇笔记", cmd: "ob-code-assist:new-code-note", need: "代码辅助" },
@@ -142,8 +130,8 @@ export default class OfficeHubPlugin extends Plugin {
 		this.addItem(menu, "办公工具箱：插入模板到这篇笔记", "file-plus", () =>
 			this.runCommand("ob-fixed-templates:insert-template", "固定模板"),
 		);
-		this.addItem(menu, "办公工具箱：把剪贴板链接剪藏进来", "scissors", () =>
-			this.runCommand("ob-web-clipper:clip-clipboard", "网页剪藏"),
+		this.addItem(menu, "办公工具箱：把剪贴板链接嵌入这篇笔记", "globe", () =>
+			this.runCommand("ob-code-assist:embed-clipboard", "代码辅助"),
 		);
 		this.addItem(menu, "办公工具箱：AI 解释这段代码", "sparkles", () =>
 			this.runCommand("ob-code-assist:ai-explain", "代码辅助"),
@@ -158,8 +146,8 @@ export default class OfficeHubPlugin extends Plugin {
 		this.addItem(menu, "办公工具箱：新建项目笔记", "folder-kanban", () =>
 			this.runCommand("ob-fixed-templates:new-project", "固定模板"),
 		);
-		this.addItem(menu, "办公工具箱：把剪贴板链接剪藏进来", "scissors", () =>
-			this.runCommand("ob-web-clipper:clip-clipboard", "网页剪藏"),
+		this.addItem(menu, "办公工具箱：新建网页嵌入笔记", "globe", () =>
+			this.runCommand("ob-code-assist:embed-web", "代码辅助"),
 		);
 		this.addItem(menu, "办公工具箱：打开面板", "briefcase", () => this.activateView());
 	}
@@ -191,45 +179,27 @@ export default class OfficeHubPlugin extends Plugin {
 		titleRow.appendChild(mk("span", "obhub-logo", "💼"));
 		titleRow.appendChild(mk("div", "obhub-title", "办公工具箱"));
 		head.appendChild(titleRow);
-		head.appendChild(mk("div", "obhub-sub", "模板 · 剪藏 · 代码，一个面板搞定"));
+		head.appendChild(mk("div", "obhub-sub", "模板 · 嵌入 · 代码，一个面板搞定"));
 		wrap.appendChild(head);
 
 		// 搜索
 		const search = mk("div", "obhub-search");
 		const input = mk("input", "obhub-search-input");
 		input.type = "text";
-		input.placeholder = "搜索：日记 / 剪藏 / 片段 / 画布…";
+		input.placeholder = "搜索：嵌入 / 片段 / 模板 / 画布…";
 		search.appendChild(input);
 		wrap.appendChild(search);
 
 		const sections = [];
 
-		/* 快速新建 */
-		const newSec = section("快速新建", "10 类模板，点了就建好");
-		const grid = mk("div", "obhub-grid");
-		for (const a of NEW_ACTIONS) {
-			const card = mk("button", "obhub-card");
-			card.type = "button";
-			card.dataset.keywords = `${a.label} ${a.sub} 新建 模板 ${a.cmd}`.toLowerCase();
-			card.appendChild(mk("span", "obhub-card-icon", a.icon));
-			card.appendChild(mk("span", "obhub-card-body"));
-			card.lastChild.appendChild(mk("span", "obhub-card-title", a.label));
-			card.lastChild.appendChild(mk("span", "obhub-card-sub", a.sub));
-			card.addEventListener("click", () => this.runCommand(a.cmd, a.need));
-			grid.appendChild(card);
-			card.dataset.searchText = card.dataset.keywords;
-		}
-		newSec.body.appendChild(grid);
-		sections.push(newSec.el);
-
-		/* 网页剪藏 */
-		const clipSec = section("网页剪藏", "文章 / 知乎 / 论坛都能抓");
+		/* 网页嵌入（Obsidian 内置语法） */
+		const embedSec = section("网页嵌入", "Obsidian 自带 iframe / ![](YouTube) 语法，不抓正文");
 		const row = mk("div", "obhub-row");
 		const urlInput = mk("input", "obhub-input");
 		urlInput.type = "text";
-		urlInput.placeholder = "粘贴网址，回车开始剪藏";
-		const clipBtn = mk("button", "obhub-primary", "剪藏");
-		const doClip = async () => {
+		urlInput.placeholder = "粘贴网址，回车插入嵌入语法";
+		const embedBtn = mk("button", "obhub-primary", "嵌入");
+		const doEmbed = async () => {
 			const url = urlInput.value.trim();
 			if (!url) {
 				new Notice("先粘贴一个网址");
@@ -238,28 +208,25 @@ export default class OfficeHubPlugin extends Plugin {
 			try {
 				await navigator.clipboard.writeText(url);
 			} catch (e) {}
-			if (!this.runCommand("ob-web-clipper:clip-clipboard", "网页剪藏")) {
-				this.runCommand("ob-web-clipper:clip-url", "网页剪藏");
-			}
+			this.runCommand("ob-code-assist:embed-clipboard", "代码辅助");
 		};
-		clipBtn.addEventListener("click", doClip);
+		embedBtn.addEventListener("click", doEmbed);
 		urlInput.addEventListener("keydown", (e) => {
-			if (e.key === "Enter") doClip();
+			if (e.key === "Enter") doEmbed();
 		});
 		row.appendChild(urlInput);
-		row.appendChild(clipBtn);
-		clipSec.body.appendChild(row);
+		row.appendChild(embedBtn);
+		embedSec.body.appendChild(row);
 
-		const clipTools = mk("div", "obhub-chips");
-		clipTools.appendChild(chip("批量剪藏", "ob-web-clipper:clip-batch", this, "网页剪藏"));
-		clipTools.appendChild(chip("重新剪藏本篇", "ob-web-clipper:clip-current-source", this, "网页剪藏"));
-		clipTools.appendChild(chip("打开剪藏目录", "__open_clip_dir", this, "网页剪藏"));
-		clipSec.body.appendChild(clipTools);
-		clipSec.el.dataset.searchText = "剪藏 网页 知乎 论坛 批量 url";
-		sections.push(clipSec.el);
+		const embedTools = mk("div", "obhub-chips");
+		embedTools.appendChild(chip("弹窗输入网址", "ob-code-assist:embed-web", this, "代码辅助"));
+		embedTools.appendChild(chip("浏览嵌入语法模板", "ob-code-assist:browse-templates", this, "代码辅助"));
+		embedSec.body.appendChild(embedTools);
+		embedSec.el.dataset.searchText = "嵌入 网页 iframe youtube bilibili 视频 url";
+		sections.push(embedSec.el);
 
 		/* 代码助手 */
-		const codeSec = section("代码助手", "片段、清洗、复制、生成笔记");
+		const codeSec = section("代码助手", "Obsidian 语法补全、片段、清洗、复制、生成笔记");
 		const codeGrid = mk("div", "obhub-list");
 		for (const a of CODE_ACTIONS) {
 			const line = mk("button", "obhub-line");
@@ -292,7 +259,6 @@ export default class OfficeHubPlugin extends Plugin {
 		const statuses = [
 			["ob-fixed-templates", "固定模板"],
 			["ob-code-assist", "代码辅助"],
-			["ob-web-clipper", "网页剪藏"],
 		];
 		for (const [id, name] of statuses) {
 			const on = this.isEnabled(id);
@@ -321,24 +287,7 @@ export default class OfficeHubPlugin extends Plugin {
 			const btn = e.target.closest("button");
 			if (!btn) return;
 			if (btn.dataset.special === "canvas") this.canvasOutlineFromActive();
-			if (btn.dataset.special === "clipdir") this.openClipDir();
 		});
-	}
-
-	openClipDir() {
-		const dir = (this.settingsDir("ob-web-clipper", "clipDir") || "剪藏").trim();
-		const f = this.app.vault.getAbstractFileByPath(normalizePath(dir));
-		if (f) {
-			this.app.workspace.openLinkText?.(f.path, "", true);
-			new Notice(`剪藏目录：${dir}`);
-		} else {
-			new Notice(`剪藏目录还不存在：${dir}`);
-		}
-	}
-
-	settingsDir(pluginId, key) {
-		const p = this.app.plugins?.plugins?.[pluginId];
-		return p?.settings?.[key] || p?.instance?.settings?.[key] || "";
 	}
 
 	canvasOutlineFromActive() {

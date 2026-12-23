@@ -20,7 +20,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 
 mkdir -p "$PLUGIN_DIR"
 
-for p in ob-office-hub ob-fixed-templates ob-code-assist ob-web-clipper; do
+for p in ob-office-hub ob-fixed-templates ob-code-assist; do
 	if [ -d "$PLUGIN_DIR/$p" ]; then
 		mv "$PLUGIN_DIR/$p" "$PLUGIN_DIR/$p.bak-$STAMP"
 		echo "已备份旧目录：$p → $p.bak-$STAMP"
