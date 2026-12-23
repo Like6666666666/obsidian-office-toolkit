@@ -108,7 +108,7 @@
 - 导入包保存在插件 `data.json` 的 `settings.templatePacks` 中，重载 Obsidian 后仍然保留；
 - 合法校验、重复 id 保护、分组冲突回滚、纯文本不执行脚本。
 
-详细字段和写法见 [Code Assist 1.6.0 使用说明](docs/Code%20Assist%201.6.0%20使用说明.md#插件模板包模板包完整指南)。
+详细字段和写法见 [Code Assist 1.6.0 使用说明](docs/Code%20Assist%201.6.0%20使用说明.md#7-插件模板包模板包完整指南)。
 
 ### 6. 不再网页剪藏，改用 Obsidian 自带嵌入
 
@@ -571,7 +571,7 @@ Office Hub 设置页提供「当前版本 / 检查更新」：内置更新源，
 
 ### 10. 插件模板包（`ob-code-assist-pack@1`）
 
-完整字段说明、校验规则、错误处理与示例见 [Code Assist 1.6.0 使用说明 → 插件模板包](docs/Code%20Assist%201.6.0%20使用说明.md#插件模板包模板包完整指南)。这里给出最短上手流程：
+完整字段说明、校验规则、错误处理与示例见 [Code Assist 1.6.0 使用说明 → 插件模板包](docs/Code%20Assist%201.6.0%20使用说明.md#7-插件模板包模板包完整指南)。这里给出最短上手流程：
 
 1. 复制 `examples/plugin-pack.example.json` 修改 `id` / `name` / `groups`；
 2. 打开 **设置 → Code Assist → 插件模板包 → 导入模板包**；
